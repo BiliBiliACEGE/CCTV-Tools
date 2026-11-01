@@ -1,6 +1,6 @@
 [package]
 name = "cctv-toolbox"
-version = "2.0.0"
+version = "3.0.0"
 description = "央视工具箱 —— 片库视频下载 / 栏目往期 / 听音音频 / 视频预览"
 authors = ["cctv-toolbox"]
 edition = "2021"

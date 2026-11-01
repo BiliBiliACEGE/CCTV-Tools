@@ -62,6 +62,7 @@ pub fn run() {
         })
         .invoke_handler(tauri::generate_handler![
             commands::env_info,
+            commands::set_browser,
             commands::search_videos,
             commands::list_albums,
             commands::list_album_episodes,

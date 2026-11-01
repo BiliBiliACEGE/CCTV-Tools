@@ -186,3 +186,19 @@ export interface ResourceRow {
 export function resolutionOf(quality: Quality): string {
   return quality.width > 0 && quality.height > 0 ? `${quality.width}×${quality.height}` : '';
 }
+
+/** 悬浮详情卡片的一行字段。 */
+export interface HoverField {
+  label: string;
+  value: string;
+}
+
+/** 悬浮详情卡片内容。 */
+export interface HoverInfo {
+  title: string;
+  /** 缩略图地址（可选） */
+  image?: string;
+  fields: HoverField[];
+  /** 底部补充说明（可选） */
+  note?: string;
+}

@@ -1,8 +1,12 @@
 # 央视工具箱
-> **许可证**：PolyForm Noncommercial License 1.0.0 — 允许个人学习、研究、修改，**禁止任何商业用途**。详见 [LICENSE](LICENSE)。
+
+> 当前版本：**v3.0.0**（前端由 React 重写为 Vue 3 + Pinia + Naive UI，并加入侧栏多视图、设置页与主题切换；后端接口能力与 2.0.0 一致）。
+>
+> **许可证**：PolyForm Noncommercial License 1.0.0 — 允许个人学习、研究、修改，**禁止任何商业用途**。详见 [LICENSE](LICENSE.md)。
+
 通过分析央视网（CCTV）的接口，实现 **片库视频下载 / 栏目往期 / 听音音频 / 视频预览** 的一站式桌面工具。
 
-技术栈：**Tauri v2 + React 19 + Vite 8 + Rust 2021**（后端全部为 Rust，前端为 React + TypeScript）。
+技术栈：**Tauri v2 + Vue 3 + Vite 6 + Rust 2021**（后端全部为 Rust，前端为 Vue 3 + TypeScript + Pinia + Vue Router + Naive UI）。
 
 | 模块 | 支持的玩法 |
 | --- | --- |
@@ -93,17 +97,25 @@ npm run dist         rem = tauri build
 ## 二、项目结构
 
 ```
-VideoDownloader/
-├── src/                           React 前端
-│   ├── App.tsx                    主界面：五种模式 + 双列表 + 下载队列 + 日志
+CCTV-Tools/
+├── src/                           Vue 3 前端
+│   ├── App.vue                    应用外壳（路由出口 + 全局浮层）
+│   ├── router/index.ts            路由：搜索 / 片库 / 栏目 / 听音 / 4K / 设置
+│   ├── stores/                    Pinia 状态：app / source / download
+│   ├── layouts/MainLayout.vue     主布局：侧栏 + 自绘标题栏 + 工作区
 │   ├── components/
-│   │   └── PreviewDialog.tsx      预览弹窗（内嵌 hls.js / 取帧 / 外部播放器）
+│   │   ├── layout/                AppSidebar / WindowControls
+│   │   ├── workspace/             ResourceWorkspace / HoverCard / DirectLinkBar
+│   │   ├── common/MTooltip.vue    轻量提示组件
+│   │   └── preview/PreviewDialog.vue  预览弹窗（内嵌 hls.js / 取帧 / 外部播放器）
+│   ├── composables/useTheme.ts    深色 / 浅色主题切换
 │   ├── lib/
 │   │   ├── api.ts                 与后端的所有交互（invoke + 事件订阅）
 │   │   ├── harden.ts              产物加固：禁右键菜单与开发者工具快捷键
+│   │   ├── rows.ts                列表行数据的统一整形
 │   │   └── types.ts               与 Rust 模型一一对应的类型
-│   ├── styles.css                 深色 / 浅色主题
-│   └── main.tsx
+│   ├── styles/                    tokens / base / workspace / transitions
+│   └── main.ts                    应用入口
 ├── src-tauri/                     Rust 后端
 │   ├── src/
 │   │   ├── lib.rs                 应用入口、命令注册

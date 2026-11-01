@@ -8,6 +8,7 @@
 
 use std::path::PathBuf;
 use std::process::Stdio;
+use std::sync::{OnceLock, RwLock};
 use std::time::Duration;
 
 use futures_util::{SinkExt, StreamExt};
@@ -31,8 +32,38 @@ pub struct CdpSession {
     closed: bool,
 }
 
+/// 用户自定义的浏览器可执行文件路径（优先于自动探测）。
+fn custom_browser() -> &'static RwLock<Option<String>> {
+    static CELL: OnceLock<RwLock<Option<String>>> = OnceLock::new();
+    CELL.get_or_init(|| RwLock::new(None))
+}
+
+/// 设置用户自定义浏览器路径；空串表示清除，回退到自动探测。
+pub fn set_custom_browser(path: &str) {
+    let trimmed = path.trim();
+    let mut guard = custom_browser()
+        .write()
+        .expect("custom browser 锁已中毒");
+    *guard = if trimmed.is_empty() {
+        None
+    } else {
+        Some(trimmed.to_string())
+    };
+}
+
 /// 探测本机可用的 Chromium 内核浏览器。
 pub fn find_browser() -> Option<String> {
+    // 用户自定义路径优先；文件已不存在时静默回退到自动探测
+    if let Some(path) = custom_browser()
+        .read()
+        .expect("custom browser 锁已中毒")
+        .clone()
+    {
+        if std::path::Path::new(&path).is_file() {
+            return Some(path);
+        }
+    }
+
     let mut candidates: Vec<String> = Vec::new();
     for name in ["chrome.exe", "msedge.exe"] {
         if let Some(found) = crate::ffmpeg::which(name) {

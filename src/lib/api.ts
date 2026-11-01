@@ -77,6 +77,7 @@ export const api = {
   previewSaveFrame: (mediaUrl: string, at: number, width: number, outPath: string) =>
     invoke<string>('preview_save_frame', { mediaUrl, at, width, outPath }),
   openUrl: (url: string) => invoke<void>('open_url', { url }),
+  setBrowser: (path: string) => invoke<void>('set_browser', { path }),
 
   // 下载
   startDownload: (request: DownloadRequest) => invoke<void>('start_download', { request }),
