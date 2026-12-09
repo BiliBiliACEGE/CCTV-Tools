@@ -60,6 +60,8 @@ pub struct App {
     pub view: View,
     /// 演示数据是否已注入（避免每帧重复注入）
     pub demo_injected: bool,
+    /// 字号缩放系数（与 Config 同步）
+    pub font_scale: f32,
     pub theme: ThemeMode,
     pub source: SourceState,
     pub download: DownloadState,
@@ -85,6 +87,8 @@ impl App {
             _ => ThemeMode::Dark,
         };
         theme::apply(&cc.egui_ctx, theme);
+        let font_scale = config.font_scale;
+        theme::apply_font_scale(&cc.egui_ctx, font_scale);
 
         let default_output = resolve_default_output();
         let state = Arc::new(AppState::new(default_output.clone()));
@@ -123,6 +127,7 @@ impl App {
             latest_req: 0,
             toast: None,
             demo_injected: false,
+            font_scale,
         };
         app.init_filters();
         app

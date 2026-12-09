@@ -70,7 +70,7 @@ fn resource_panel(app: &mut App, ui: &mut egui::Ui, title: &str, panel_h: f32) {
     ui.separator();
 
     if !app.source.resource_hint.is_empty() {
-        ui.label(egui::RichText::new(&app.source.resource_hint).small().weak());
+        ui.label(egui::RichText::new(&app.source.resource_hint).weak());
         ui.separator();
     }
 
@@ -90,6 +90,10 @@ fn resource_panel(app: &mut App, ui: &mut egui::Ui, title: &str, panel_h: f32) {
     let ctx = ui.ctx().clone();
     // 表格高度 = 面板底边 - 表格顶部，保证不越过面板边框
     let max_h = remaining_table_height(ui, panel_h, 14.0);
+    // 行高与表头高度随字号缩放，否则放大字号后文字会被行挤扁
+    let body_px = crate::theme::body_size(app.font_scale);
+    let row_h = (body_px * 1.85).max(24.0);
+    let head_h = (body_px * 1.75).max(22.0);
 
     egui_extras::TableBuilder::new(ui)
         .id_salt("resource-table")
@@ -100,20 +104,20 @@ fn resource_panel(app: &mut App, ui: &mut egui::Ui, title: &str, panel_h: f32) {
         .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
         .column(egui_extras::Column::remainder().at_least(140.0).clip(true))
         .column(egui_extras::Column::initial(110.0).at_least(60.0).clip(true))
-        .column(egui_extras::Column::initial(150.0).at_least(60.0).clip(true))
-        .header(24.0, |mut header| {
+        .column(egui_extras::Column::initial(175.0).at_least(90.0).clip(true))
+        .header(head_h, |mut header| {
             header.col(|ui| {
-                ui.label(egui::RichText::new("标题").strong().small());
+                ui.label(egui::RichText::new("标题").strong());
             });
             header.col(|ui| {
-                ui.label(egui::RichText::new("频道 / 分类").strong().small());
+                ui.label(egui::RichText::new("频道 / 分类").strong());
             });
             header.col(|ui| {
-                ui.label(egui::RichText::new("时间 / 时长").strong().small());
+                ui.label(egui::RichText::new("时间 / 时长").strong());
             });
         })
         .body(|body| {
-        body.rows(26.0, rows.len(), |mut row| {
+        body.rows(row_h, rows.len(), |mut row| {
             let row_data = &rows[row.index()];
             let active =
                 app.source.active_resource_key.as_deref() == Some(row_data.key.as_str());
@@ -124,6 +128,8 @@ fn resource_panel(app: &mut App, ui: &mut egui::Ui, title: &str, panel_h: f32) {
             } else {
                 text_color
             };
+            // 次要列只用颜色区分，不再改字号——字号一变小就和标题不成一体
+            let dim = weak_color;
 
             row.col(|ui| {
                 ui.add(
@@ -131,18 +137,14 @@ fn resource_panel(app: &mut App, ui: &mut egui::Ui, title: &str, panel_h: f32) {
                         .truncate(),
                 );
                 if let Some(badge) = &row_data.badge {
-                    ui.label(
-                        egui::RichText::new(format!(" [{badge}]"))
-                            .small()
-                            .color(warn_color),
-                    );
+                    ui.label(egui::RichText::new(format!(" [{badge}]")).color(warn_color));
                 }
             });
             row.col(|ui| {
-                ui.label(egui::RichText::new(&row_data.col_a).small().weak());
+                ui.label(egui::RichText::new(&row_data.col_a).color(dim));
             });
             row.col(|ui| {
-                ui.label(egui::RichText::new(&row_data.col_b).small().weak());
+                ui.label(egui::RichText::new(&row_data.col_b).color(dim));
             });
 
             let response = row.response();
@@ -159,12 +161,10 @@ fn resource_panel(app: &mut App, ui: &mut egui::Ui, title: &str, panel_h: f32) {
                         .interactable(false)
                         .show(&ctx, |ui| {
                             egui::Frame::popup(&style).show(ui, |ui| {
-                                ui.set_max_width(420.0);
+                                ui.set_max_width(420.0 * app.font_scale);
                                 ui.label(egui::RichText::new(&row_data.title).strong());
                                 if !row_data.subtitle.is_empty() {
-                                    ui.label(
-                                        egui::RichText::new(&row_data.subtitle).small().weak(),
-                                    );
+                                    ui.label(egui::RichText::new(&row_data.subtitle).weak());
                                 }
                                 hover_detail(ui, &row_data.payload);
                             });
@@ -241,7 +241,7 @@ fn episode_panel(app: &mut App, ui: &mut egui::Ui, title: &str, panel_h: f32) {
     ui.separator();
 
     if !app.source.episode_hint.is_empty() {
-        ui.label(egui::RichText::new(&app.source.episode_hint).small().weak());
+        ui.label(egui::RichText::new(&app.source.episode_hint).weak());
     }
 
     // 栏目往期可按年份与关键词筛选
@@ -287,6 +287,11 @@ fn episode_panel(app: &mut App, ui: &mut egui::Ui, title: &str, panel_h: f32) {
         .collect();
 
     let max_h = remaining_table_height(ui, panel_h, 34.0);
+    let body_px = crate::theme::body_size(app.font_scale);
+    // 每行两行文字（标题 + 副信息），行高按两行文字加内边距算
+    let row_h = body_px * 1.35 * 2.0 + 6.0;
+    let head_h = (body_px * 1.75).max(22.0);
+
     egui_extras::TableBuilder::new(ui)
         .id_salt("episode-table")
         .max_scroll_height(max_h)
@@ -298,20 +303,20 @@ fn episode_panel(app: &mut App, ui: &mut egui::Ui, title: &str, panel_h: f32) {
         .column(egui_extras::Column::initial(52.0).at_least(40.0))
         .column(egui_extras::Column::remainder().at_least(120.0).clip(true))
         .column(egui_extras::Column::exact(64.0))
-        .header(24.0, |mut header| {
+        .header(head_h, |mut header| {
             header.col(|_ui| {});
             header.col(|ui| {
-                ui.label(egui::RichText::new("期数").strong().small());
+                ui.label(egui::RichText::new("期数").strong());
             });
             header.col(|ui| {
-                ui.label(egui::RichText::new("标题 / 副信息").strong().small());
+                ui.label(egui::RichText::new("标题 / 副信息").strong());
             });
             header.col(|ui| {
-                ui.label(egui::RichText::new("操作").strong().small());
+                ui.label(egui::RichText::new("操作").strong());
             });
         })
         .body(|body| {
-        body.rows(38.0, visible.len(), |mut row| {
+        body.rows(row_h, visible.len(), |mut row| {
             let (index, episode) = &visible[row.index()];
             let index = *index;
             let checked = app.source.is_selected(index);
@@ -351,7 +356,7 @@ fn episode_panel(app: &mut App, ui: &mut egui::Ui, title: &str, panel_h: f32) {
                 ui.vertical(|ui| {
                     ui.add(egui::Label::new(egui::RichText::new(&title)).truncate());
                     if !subtitle.is_empty() {
-                        ui.label(egui::RichText::new(subtitle).small().weak());
+                        ui.label(egui::RichText::new(subtitle).weak());
                     }
                 });
             });
@@ -439,7 +444,7 @@ pub fn download_bar(app: &mut App, ui: &mut egui::Ui) {
             ui.add_space(4.0);
 
             if !app.download.status.is_empty() {
-                ui.label(egui::RichText::new(&app.download.status).small());
+                ui.label(egui::RichText::new(&app.download.status));
             }
 
             let percent = app.download.percent;
@@ -458,7 +463,7 @@ pub fn download_bar(app: &mut App, ui: &mut egui::Ui) {
                             LogLevel::Error => ui.visuals().error_fg_color,
                             LogLevel::Info => ui.visuals().text_color(),
                         };
-                        ui.label(egui::RichText::new(&entry.message).small().color(color));
+                        ui.label(egui::RichText::new(&entry.message).color(color));
                     }
                 });
         });
@@ -469,8 +474,8 @@ fn hover_detail(ui: &mut egui::Ui, payload: &RowPayload) {
     let field = |ui: &mut egui::Ui, label: &str, value: &str| {
         if !value.is_empty() {
             ui.horizontal(|ui| {
-                ui.label(egui::RichText::new(format!("{label}：")).small().weak());
-                ui.label(egui::RichText::new(value).small());
+                ui.label(egui::RichText::new(format!("{label}：")).weak());
+                ui.label(egui::RichText::new(value));
             });
         }
     };
@@ -588,7 +593,7 @@ fn quality_picker(app: &mut App, ui: &mut egui::Ui) {
         .collect();
 
     if qualities.is_empty() {
-        ui.label(egui::RichText::new("（未探测）").small().weak());
+        ui.label(egui::RichText::new("（未探测）").weak());
         return;
     }
 

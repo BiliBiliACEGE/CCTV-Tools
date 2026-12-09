@@ -39,6 +39,42 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             });
 
             ui.add_space(8.0);
+            ui.horizontal(|ui| {
+                ui.label("字号");
+                let mut scale = app.font_scale;
+                let slider = ui.add(
+                    egui::Slider::new(
+                        &mut scale,
+                        crate::theme::FONT_SCALE_MIN..=crate::theme::FONT_SCALE_MAX,
+                    )
+                    .step_by(0.05)
+                    .fixed_decimals(2)
+                    .suffix("×"),
+                );
+                if slider.changed() {
+                    app.font_scale = scale;
+                    app.config.font_scale = scale;
+                    crate::theme::apply_font_scale(ui.ctx(), scale);
+                }
+                if slider.drag_stopped() || slider.lost_focus() {
+                    state::save_config(&app.config);
+                }
+                if ui.button("重置").clicked() {
+                    app.font_scale = 1.0;
+                    app.config.font_scale = 1.0;
+                    crate::theme::apply_font_scale(ui.ctx(), 1.0);
+                    state::save_config(&app.config);
+                }
+                ui.label(
+                    egui::RichText::new(format!(
+                        "正文约 {:.0} px",
+                        crate::theme::body_size(app.font_scale)
+                    ))
+                    .weak(),
+                );
+            });
+
+            ui.add_space(8.0);
             ui.heading("下载");
             ui.separator();
             ui.horizontal(|ui| {

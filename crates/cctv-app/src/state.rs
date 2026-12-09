@@ -294,6 +294,13 @@ pub struct Config {
     pub output_dir: String,
     pub workers: usize,
     pub hd_browser: String,
+    /// 字号缩放系数（1.0 = 默认）。旧配置没有这个字段时用默认值。
+    #[serde(default = "default_font_scale")]
+    pub font_scale: f32,
+}
+
+fn default_font_scale() -> f32 {
+    1.0
 }
 
 impl Default for Config {
@@ -303,6 +310,7 @@ impl Default for Config {
             output_dir: String::new(),
             workers: 8,
             hd_browser: String::new(),
+            font_scale: default_font_scale(),
         }
     }
 }
@@ -317,11 +325,19 @@ pub fn load_config() -> Config {
     let Some(path) = config_path() else {
         return Config::default();
     };
-    let Ok(text) = std::fs::read_to_string(&path) else {
+    let Ok(bytes) = std::fs::read(&path) else {
+        return Config::default();
+    };
+    // 记事本 / PowerShell 5 存 UTF-8 会带 BOM，serde_json 遇到会直接报错，
+    // 那样用户手改过的配置就被静默丢弃了。先剥掉 BOM。
+    let bytes = bytes
+        .strip_prefix(&[0xEF, 0xBB, 0xBF][..])
+        .unwrap_or(&bytes);
+    let Ok(text) = std::str::from_utf8(bytes) else {
         return Config::default();
     };
     // 配置损坏时退回默认值，不让应用起不来
-    serde_json::from_str(&text).unwrap_or_default()
+    serde_json::from_str(text).unwrap_or_default()
 }
 
 pub fn save_config(config: &Config) {

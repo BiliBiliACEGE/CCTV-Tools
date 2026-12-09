@@ -1,0 +1,31 @@
+feat(ui): 统一表格字号，新增字号缩放设置
+
+问题
+- 表格里表头/次要列用 TextStyle::Small、标题用 Body，而 egui 默认
+  Small=9 与 Body=13 差近一半，看上去像两种字体拼在一起
+- 悬停卡片里同样是 strong + small 混排
+
+字号
+- theme::apply_font_scale：按用户系数重设全部 TextStyle，
+  并收紧层级比例（Small 为 Body 的 0.88，Heading 为 1.38）
+- 间距（item_spacing / button_padding）随字号等比缩放，
+  否则字大了控件还挤在一起
+- 表格行高与表头高度由字号算出，不再是写死的 26/38；
+  右表是两行内容，按两行文字高度加内边距计算
+- 去掉表格内的 .small() 调用，次要信息只用颜色区分
+
+设置
+- Config 新增 font_scale（默认 1.0，旧配置缺字段时用默认值）
+- 设置页「外观」下加滑块（0.85–1.60×）与「重置」，实时预览并保存
+- 显示当前正文像素值，便于判断实际效果
+
+顺带修掉的真 bug
+- load_config 用 read_to_string 直接解析，文件带 UTF-8 BOM 时
+  serde_json 报错并静默退回默认值——用户用记事本/PowerShell 5
+  改过配置后所有设置都会失效。改为先剥 BOM 再解析
+
+验证
+- cargo check --workspace、--features demo-data 均零错误零警告
+- 22 项单元测试通过
+- font_scale=1.4 的带 BOM 配置能正确加载，界面整体放大、行高同步、
+  文字无重叠
