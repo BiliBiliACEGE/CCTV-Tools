@@ -40,3 +40,6 @@ downloads
 # å­—ä½“çš„åŸå§‹å…¨é‡æ–‡ä»¶ï¼šåªæäº¤å­é›†ï¼ˆassets/fonts/NotoSansSC-Subset.ttfï¼‰
 assets/fonts/NotoSansSC-Regular.ttf
 assets/fonts/NotoSansSC-1.ttf
+
+# ±¾µØ¶µµ×½Å±¾£¨º¬´ÓÁÙÊ±ÎÄ¼ş¶Á token µÄÂß¼­£©
+scripts/push-via-api.ps1
