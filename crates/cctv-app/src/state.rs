@@ -284,6 +284,10 @@ impl SourceState {
 }
 
 /// 应用的持久化设置。
+///
+/// 表格列宽不在这里：它由 egui 的持久化内存负责，eframe 会随
+/// [`eframe::App::persist_egui_memory`] 一起写进 `%APPDATA%\<app_id>\data\app.ron`
+/// （`TableState` 存的是它自己的类型，外部按别的类型读是读不到的）。
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Config {
     pub theme: String,

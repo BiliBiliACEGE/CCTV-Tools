@@ -85,6 +85,9 @@ fn resource_panel(app: &mut App, ui: &mut egui::Ui, title: &str, panel_h: f32) {
     let weak_color = visuals.weak_text_color();
     let text_color = visuals.text_color();
     let warn_color = visuals.warn_fg_color;
+    // 悬停浮层要用 ctx 与 style，而 TableBuilder 已经借走了 ui，先克隆
+    let style = ui.style().clone();
+    let ctx = ui.ctx().clone();
     // 表格高度 = 面板底边 - 表格顶部，保证不越过面板边框
     let max_h = remaining_table_height(ui, panel_h, 14.0);
 
@@ -144,13 +147,30 @@ fn resource_panel(app: &mut App, ui: &mut egui::Ui, title: &str, panel_h: f32) {
 
             let response = row.response();
             let clicked = response.clicked();
-            response.on_hover_ui(|ui| {
-                ui.label(egui::RichText::new(&row_data.title).strong());
-                if !row_data.subtitle.is_empty() {
-                    ui.label(egui::RichText::new(&row_data.subtitle).small().weak());
+            // 表格行在裁剪区内，on_hover_ui 的浮层会被一起裁掉；
+            // 改为按指针位置在 Tooltip 层画，超出表格也能完整显示。
+            // 不用 row.response().hovered()：裁剪区里的行响应不可靠，直接用指针位置判断。
+            let row_rect = response.rect;
+            if let Some(pos) = ctx.pointer_hover_pos() {
+                if row_rect.contains(pos) {
+                    egui::Area::new(egui::Id::unique(("res-hover", row.index())))
+                        .order(egui::Order::Tooltip)
+                        .fixed_pos(pos + egui::vec2(14.0, 18.0))
+                        .interactable(false)
+                        .show(&ctx, |ui| {
+                            egui::Frame::popup(&style).show(ui, |ui| {
+                                ui.set_max_width(420.0);
+                                ui.label(egui::RichText::new(&row_data.title).strong());
+                                if !row_data.subtitle.is_empty() {
+                                    ui.label(
+                                        egui::RichText::new(&row_data.subtitle).small().weak(),
+                                    );
+                                }
+                                hover_detail(ui, &row_data.payload);
+                            });
+                        });
                 }
-                hover_detail(ui, &row_data.payload);
-            });
+            }
             if clicked {
                 app.source.active_resource_key = Some(row_data.key.clone());
                 activate_resource(app, row_data);
