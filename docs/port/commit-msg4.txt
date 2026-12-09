@@ -1,0 +1,26 @@
+feat(ui): 双列表改为带表头、斑马纹与分隔线的表格
+
+问题
+- 原先两个列表只是裸 selectable_label 堆叠，没有表头、没有行分隔、
+  副标题和标题挤在一起，观感不如 3.0.0 的 Naive UI 表格。
+
+改动
+- 左列表：表头（标题 / 副标题·徽标）+ 斑马纹 + 行分隔线 +
+  副标题右对齐 + 悬停描边，行高与内边距对齐表头
+- 右列表：列头（期数 / 标题·副信息 / 操作）与行内固定列宽对齐，
+  勾选框、期数（等宽字体）、两行标题、预览按钮各占其位
+- 行背景统一用 faint_bg_color 做斑马纹，选中用 selection.bg_fill
+
+根因修复
+- workspace() 里 Frame::group 的子 ui 会继承外层 horizontal 布局，
+  导致行横向排布、列错位；改用 ui.vertical 显式切回竖排
+- 两个 Frame 的内边距（共 32px）与间距未计入宽度，右面板会溢出窗口；
+  改为按可用宽度扣减后再平分
+
+配图与调试
+- 新增 feature `demo-data`：crates/cctv-app/src/demo.rs 在启动时注入
+  一组假搜索结果与剧集，仅用于截图/调 UI，默认编译不含该分支
+- docs/port/shot-table-final.png
+
+验证：cargo check --workspace 与 --features demo-data 均零错误零警告；
+22 项单元测试通过。

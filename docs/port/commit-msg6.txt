@@ -1,0 +1,22 @@
+feat(ui): 表格列宽持久化，悬停卡片不再被裁剪
+
+列宽持久化
+- 启用 eframe 的 persistence / egui_extras 的 serde，表格的列宽随
+  egui 内存一起由 eframe 写进 %APPDATA%\央视工具箱\data\app.ron
+- 走框架自带机制而不是自己序列化：列宽存的是 TableState，
+  insert_persisted 以 TypeId 为键，外部按别的类型读不到，
+  自己写一套只会得到永远读不到的空值
+
+悬停卡片
+- 表格行位于裁剪区内，on_hover_ui 的浮层会被一并裁掉，卡片只露半边
+- 改为按指针位置在 Tooltip 层用 Area 绘制，越过表格边界也能完整显示
+- 用 ctx.pointer_hover_pos() 判断而不是行响应：裁剪区里的 hovered() 不可靠
+- TableBuilder 借走 ui，ctx 与 style 提前克隆（顺带修掉 Id::new 弃用告警）
+
+验证
+- cargo check --workspace、--features demo-data 均零错误零警告
+- 22 项单元测试通过
+- 端到端验证：手改 app.ron 里的列宽为 [180,200,150] 后启动，
+  截图确认第一列收窄、标题按新宽度截断，说明列宽确实从文件恢复
+- 重启后再退出，两表列宽原样保留
+- docs/port/shot-hover.png 展示完整悬停卡片

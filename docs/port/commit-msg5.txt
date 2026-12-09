@@ -1,0 +1,25 @@
+feat(ui): 列表改用可拖拽列宽的表格，副信息拆成独立列
+
+改动
+- 左列表用 egui_extras::TableBuilder 重建：
+  标题 / 频道·分类 / 时间·时长 三列，列宽可拖拽
+- 右列表同样改为 TableBuilder：勾选 / 期数 / 标题·副信息 / 操作 四列，
+  期数列与操作列固定宽度，标题列吃掉剩余空间
+- 行点击、勾选探测清晰度、悬停卡片、选中高亮全部保留
+- 斑马纹与选中态交给 TableBuilder 的 striped / set_selected，不再自己画笔
+
+数据模型
+- ResourceRow 新增 col_a / col_b 两个结构化字段，供表格第二、三列使用；
+  subtitle 保留为拼接串，仅用于悬停卡片
+
+布局
+- workspace() 按 content_rect 计算面板高度并 set_height，
+  避免 TableBuilder 顶着窗口底边画到边框外
+- 新增 remaining_table_height()：用 max_rect 顶边 + 面板高度得到绝对底边，
+  再减去游标位置；左右面板底部分别留 14 / 34 px
+- TableBuilder 借用 ui，闭包里不能再取 ui.visuals()，颜色提前克隆
+
+验证
+- cargo check --workspace 与 --features demo-data 均零错误零警告
+- 22 项单元测试通过
+- release exe 15.5 MB 正常启动，docs/port/shot-release.png 已更新

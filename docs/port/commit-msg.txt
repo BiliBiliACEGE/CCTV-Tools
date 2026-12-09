@@ -1,0 +1,13 @@
+feat(egui): 建立 Rust workspace 骨架，领域核心去 Tauri 化
+
+- 新增 Cargo workspace：crates/cctv-core（无 UI 依赖）+ crates/cctv-app（egui 界面）
+- cctv-core 逐字搬运 cctv/、http、download、hd、cdp、ffmpeg、preview、model、util，
+  模块名与函数签名保持不变，仅补 data/columns.json 与 lib.rs 的 pub 导出，
+  编译通过，已不含任何 Tauri 依赖
+- cctv-app 用 eframe/egui 0.38 搭出外壳：无边框窗口 + 自绘标题栏（拖动/最小化/最大化/关闭）
+  + 左侧 6 项导航 + 深色主题；已验证中文渲染与图标字形
+- 内嵌 Noto Sans SC 子集（7.5MB，SIL OFL），并附 scripts/fetch-font.ps1 用于重新生成
+- .gitignore 覆盖 Cargo workspace 的 target/，并忽略字体原始全量文件
+- 记录 docs/port 下的 MAP / DECISIONS（11 条 ADR）/ GLOSSARY
+
+校验：cargo check -p cctv-core 通过；cargo build -p cctv-app 通过；窗口截图见 docs/port/shot-04.png
