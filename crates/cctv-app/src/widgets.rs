@@ -19,29 +19,46 @@ pub fn workspace(app: &mut App, ui: &mut egui::Ui, left_title: &str, right_title
         // 两个 Frame 各有 8px 内边距（左右共 32px），中间还有 8px 间距，必须让出来
         let spacing = ui.spacing().item_spacing.x;
         let width = ((ui.available_width() - 32.0 - spacing - 4.0) / 2.0).max(200.0);
+        // 面板高度封顶，否则 TableBuilder 会顶着窗口底部画到边框外面。
+        // ui.available_height() 在这个上下文里不可靠，用屏幕高度减当前光标位置算。
+        let screen_h = ui.ctx().content_rect().height();
+        let top = ui.cursor().min.y;
+        let height = (screen_h - top - 16.0).max(240.0);
 
         // 注意：Frame::group 的子 ui 会继承外层的 horizontal 布局，
         // 必须用 ui.vertical 显式切回竖排，否则行会横向排布、表格错位。
+        // 面板总高度传进去，由各面板按自己顶部占用再扣减表格高度。
+
         egui::Frame::group(ui.style())
             .inner_margin(8.0)
             .show(ui, |ui| {
                 ui.set_width(width);
-                ui.set_min_height(340.0);
-                ui.vertical(|ui| resource_panel(app, ui, left_title));
+                ui.set_height(height);
+                ui.vertical(|ui| resource_panel(app, ui, left_title, height));
             });
 
         egui::Frame::group(ui.style())
             .inner_margin(8.0)
             .show(ui, |ui| {
                 ui.set_width(width);
-                ui.set_min_height(340.0);
-                ui.vertical(|ui| episode_panel(app, ui, right_title));
+                ui.set_height(height);
+                ui.vertical(|ui| episode_panel(app, ui, right_title, height));
             });
     });
 }
 
+/// 计算表格还能占多少高度。
+///
+/// `ui.min_rect()` 会随内容增长，不能当作面板顶边；用布局分配的 `max_rect`
+/// 顶边加上面板总高度得到绝对底边，再减掉游标位置。
+/// `bottom_pad` 是底部还想留白/留给别的高度。
+fn remaining_table_height(ui: &egui::Ui, panel_h: f32, bottom_pad: f32) -> f32 {
+    let panel_bottom = ui.max_rect().min.y + panel_h;
+    (panel_bottom - ui.cursor().min.y - bottom_pad).max(100.0)
+}
+
 /// 左列表。
-fn resource_panel(app: &mut App, ui: &mut egui::Ui, title: &str) {
+fn resource_panel(app: &mut App, ui: &mut egui::Ui, title: &str, panel_h: f32) {
     ui.horizontal(|ui| {
         ui.heading(title);
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -63,107 +80,83 @@ fn resource_panel(app: &mut App, ui: &mut egui::Ui, title: &str) {
     }
 
     let rows = app.source.resources.clone();
+    // TableBuilder 借用 ui，闭包里不能再取 ui.visuals()，先克隆一份
+    let visuals = ui.visuals().clone();
+    let weak_color = visuals.weak_text_color();
+    let text_color = visuals.text_color();
+    let warn_color = visuals.warn_fg_color;
+    // 表格高度 = 面板底边 - 表格顶部，保证不越过面板边框
+    let max_h = remaining_table_height(ui, panel_h, 14.0);
 
-    // 表头
-    let head_fill = ui.visuals().widgets.noninteractive.bg_fill;
-    egui::Frame::default()
-        .fill(head_fill)
-        .inner_margin(egui::vec2(8.0, 4.0))
-        .show(ui, |ui| {
-            ui.horizontal(|ui| {
+    egui_extras::TableBuilder::new(ui)
+        .id_salt("resource-table")
+        .max_scroll_height(max_h)
+        .striped(true)
+        .resizable(true)
+        .sense(egui::Sense::click())
+        .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
+        .column(egui_extras::Column::remainder().at_least(140.0).clip(true))
+        .column(egui_extras::Column::initial(110.0).at_least(60.0).clip(true))
+        .column(egui_extras::Column::initial(150.0).at_least(60.0).clip(true))
+        .header(24.0, |mut header| {
+            header.col(|ui| {
                 ui.label(egui::RichText::new("标题").strong().small());
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(egui::RichText::new("副标题 / 徽标").strong().small());
-                });
             });
-        });
-    ui.separator();
+            header.col(|ui| {
+                ui.label(egui::RichText::new("频道 / 分类").strong().small());
+            });
+            header.col(|ui| {
+                ui.label(egui::RichText::new("时间 / 时长").strong().small());
+            });
+        })
+        .body(|body| {
+        body.rows(26.0, rows.len(), |mut row| {
+            let row_data = &rows[row.index()];
+            let active =
+                app.source.active_resource_key.as_deref() == Some(row_data.key.as_str());
+            row.set_selected(active);
 
-    egui::ScrollArea::vertical()
-        .id_salt("resource-scroll")
-        .show(ui, |ui| {
-            for (i, row) in rows.iter().enumerate() {
-                let active = app.source.active_resource_key.as_deref() == Some(row.key.as_str());
-                let fill = if active {
-                    ui.visuals().selection.bg_fill
-                } else if i % 2 == 1 {
-                    ui.visuals().faint_bg_color
-                } else {
-                    egui::Color32::TRANSPARENT
-                };
+            let color = if row_data.disabled {
+                weak_color
+            } else {
+                text_color
+            };
 
-                let color = if row.disabled {
-                    ui.visuals().weak_text_color()
-                } else {
-                    ui.visuals().text_color()
-                };
-
-                let inner = egui::Frame::default()
-                    .fill(fill)
-                    .inner_margin(egui::vec2(8.0, 6.0))
-                    .show(ui, |ui| {
-                        ui.horizontal(|ui| {
-                            ui.add(
-                                egui::Label::new(
-                                    egui::RichText::new(&row.title).color(color),
-                                )
-                                .truncate(),
-                            );
-                            if let Some(b) = &row.badge {
-                                ui.label(
-                                    egui::RichText::new(format!(" [{b}]"))
-                                        .small()
-                                        .color(ui.visuals().warn_fg_color),
-                                );
-                            }
-                            ui.with_layout(
-                                egui::Layout::right_to_left(egui::Align::Center),
-                                |ui| {
-                                    if !row.subtitle.is_empty() {
-                                        ui.label(
-                                            egui::RichText::new(&row.subtitle).small().weak(),
-                                        );
-                                    }
-                                },
-                            );
-                        });
-                    });
-                let response = inner.response;
-                let clicked = response.clicked();
-                if response.hovered() && !active {
-                    ui.painter().rect_stroke(
-                        response.rect,
-                        2.0,
-                        egui::Stroke::new(1.0, ui.visuals().selection.stroke.color),
-                        egui::StrokeKind::Inside,
+            row.col(|ui| {
+                ui.add(
+                    egui::Label::new(egui::RichText::new(&row_data.title).color(color))
+                        .truncate(),
+                );
+                if let Some(badge) = &row_data.badge {
+                    ui.label(
+                        egui::RichText::new(format!(" [{badge}]"))
+                            .small()
+                            .color(warn_color),
                     );
                 }
-                // 行分隔线（浅色细线，接近 Naive UI 的表格分隔）
-                if i + 1 < rows.len() {
-                    let line_rect = egui::Rect::from_min_size(
-                        egui::pos2(response.rect.left(), response.rect.bottom()),
-                        egui::vec2(response.rect.width(), 1.0),
-                    );
-                    ui.painter().rect_filled(
-                        line_rect,
-                        0.0,
-                        ui.visuals().widgets.noninteractive.bg_stroke.color,
-                    );
+            });
+            row.col(|ui| {
+                ui.label(egui::RichText::new(&row_data.col_a).small().weak());
+            });
+            row.col(|ui| {
+                ui.label(egui::RichText::new(&row_data.col_b).small().weak());
+            });
+
+            let response = row.response();
+            let clicked = response.clicked();
+            response.on_hover_ui(|ui| {
+                ui.label(egui::RichText::new(&row_data.title).strong());
+                if !row_data.subtitle.is_empty() {
+                    ui.label(egui::RichText::new(&row_data.subtitle).small().weak());
                 }
-                response.on_hover_ui(|ui| {
-                    ui.label(egui::RichText::new(&row.title).strong());
-                    if !row.subtitle.is_empty() {
-                        ui.label(egui::RichText::new(&row.subtitle).small().weak());
-                    }
-                    hover_detail(ui, &row.payload);
-                });
-                if clicked {
-                    app.source.active_resource_key = Some(row.key.clone());
-                    activate_resource(app, row);
-                }
-                ui.add_space(2.0);
+                hover_detail(ui, &row_data.payload);
+            });
+            if clicked {
+                app.source.active_resource_key = Some(row_data.key.clone());
+                activate_resource(app, row_data);
             }
         });
+    });
 }
 
 /// 选中左列表条目时加载右列表。
@@ -211,7 +204,7 @@ pub fn activate_resource(app: &mut App, row: &ResourceRow) {
 }
 
 /// 右列表（剧集 / 往期 / 音频）。
-fn episode_panel(app: &mut App, ui: &mut egui::Ui, title: &str) {
+fn episode_panel(app: &mut App, ui: &mut egui::Ui, title: &str, panel_h: f32) {
     let heading = if app.source.episode_title.is_empty() {
         title.to_string()
     } else {
@@ -273,135 +266,91 @@ fn episode_panel(app: &mut App, ui: &mut egui::Ui, title: &str) {
         .map(|(index, episode)| (index, episode.clone()))
         .collect();
 
-    let row_h = 38.0;
-
-    // 表头
-    let head_fill = ui.visuals().widgets.noninteractive.bg_fill;
-    egui::Frame::default()
-        .fill(head_fill)
-        .inner_margin(egui::vec2(8.0, 4.0))
-        .show(ui, |ui| {
-            ui.horizontal(|ui| {
-                ui.add_space(24.0);
-                ui.allocate_ui_with_layout(
-                    egui::vec2(44.0, 18.0),
-                    egui::Layout::left_to_right(egui::Align::Center),
-                    |ui| {
-                        ui.label(egui::RichText::new("期数").strong().small());
-                    },
-                );
+    let max_h = remaining_table_height(ui, panel_h, 34.0);
+    egui_extras::TableBuilder::new(ui)
+        .id_salt("episode-table")
+        .max_scroll_height(max_h)
+        .striped(true)
+        .resizable(true)
+        .sense(egui::Sense::click())
+        .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
+        .column(egui_extras::Column::exact(28.0))
+        .column(egui_extras::Column::initial(52.0).at_least(40.0))
+        .column(egui_extras::Column::remainder().at_least(120.0).clip(true))
+        .column(egui_extras::Column::exact(64.0))
+        .header(24.0, |mut header| {
+            header.col(|_ui| {});
+            header.col(|ui| {
+                ui.label(egui::RichText::new("期数").strong().small());
+            });
+            header.col(|ui| {
                 ui.label(egui::RichText::new("标题 / 副信息").strong().small());
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(egui::RichText::new("操作").strong().small());
+            });
+            header.col(|ui| {
+                ui.label(egui::RichText::new("操作").strong().small());
+            });
+        })
+        .body(|body| {
+        body.rows(38.0, visible.len(), |mut row| {
+            let (index, episode) = &visible[row.index()];
+            let index = *index;
+            let checked = app.source.is_selected(index);
+            row.set_selected(checked);
+
+            row.col(|ui| {
+                let mut new_checked = checked;
+                if ui.checkbox(&mut new_checked, "").changed() && new_checked != checked {
+                    app.source.toggle_selected(index);
+                    if new_checked && !episode.guid.is_empty() {
+                        app.source.probing = true;
+                        let req = app.next_request();
+                        requests::list_qualities(&app.event_tx, req, episode.guid.clone());
+                    }
+                }
+            });
+            row.col(|ui| {
+                let number = crate::rows::episode_number(episode, index);
+                ui.label(egui::RichText::new(number).weak().monospace());
+            });
+            row.col(|ui| {
+                let title = if episode.title.is_empty() {
+                    "（无标题）".to_string()
+                } else {
+                    episode.title.clone()
+                };
+                let subtitle = [
+                    episode.sc.clone(),
+                    episode.length.clone(),
+                    episode.date.clone(),
+                ]
+                .iter()
+                .filter(|s| !s.is_empty())
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(" · ");
+                ui.vertical(|ui| {
+                    ui.add(egui::Label::new(egui::RichText::new(&title)).truncate());
+                    if !subtitle.is_empty() {
+                        ui.label(egui::RichText::new(subtitle).small().weak());
+                    }
                 });
             });
-        });
-    ui.separator();
-
-    egui::ScrollArea::vertical()
-        .id_salt("episode-scroll")
-        .show(ui, |ui| {
-            let avail = ui.available_width();
-            // 列宽：勾选 24 / 期数 44 / 操作 60，其余给标题
-            let title_w = (avail - 24.0 - 44.0 - 60.0 - 24.0).max(80.0);
-            for (i, (index, episode)) in visible.iter().enumerate() {
-                let index = *index;
-                let checked = app.source.is_selected(index);
-                let fill = if checked {
-                    ui.visuals().selection.bg_fill
-                } else if i % 2 == 1 {
-                    ui.visuals().faint_bg_color
-                } else {
-                    egui::Color32::TRANSPARENT
-                };
-
-                let frame = egui::Frame::default()
-                    .fill(fill)
-                    .inner_margin(egui::vec2(8.0, 4.0));
-                let inner = frame.show(ui, |ui| {
-                    ui.set_min_height(row_h);
-                    ui.horizontal(|ui| {
-                        let mut new_checked = checked;
-                        if ui.checkbox(&mut new_checked, "").changed() && new_checked != checked
-                        {
-                            app.source.toggle_selected(index);
-                            if new_checked && !episode.guid.is_empty() {
-                                app.source.probing = true;
-                                let req = app.next_request();
-                                requests::list_qualities(
-                                    &app.event_tx,
-                                    req,
-                                    episode.guid.clone(),
-                                );
-                            }
-                        }
-                        let number = crate::rows::episode_number(episode, index);
-                        ui.allocate_ui_with_layout(
-                            egui::vec2(44.0, row_h - 8.0),
-                            egui::Layout::left_to_right(egui::Align::Center),
-                            |ui| {
-                                ui.label(egui::RichText::new(number).weak().monospace());
-                            },
-                        );
-
-                        let title = if episode.title.is_empty() {
-                            "（无标题）".to_string()
-                        } else {
-                            episode.title.clone()
-                        };
-                        let subtitle = [
-                            episode.sc.clone(),
-                            episode.length.clone(),
-                            episode.date.clone(),
-                        ]
-                        .iter()
-                        .filter(|s| !s.is_empty())
-                        .cloned()
-                        .collect::<Vec<_>>()
-                        .join(" · ");
-                        ui.allocate_ui_with_layout(
-                            egui::vec2(title_w, row_h - 8.0),
-                            egui::Layout::top_down(egui::Align::Min),
-                            |ui| {
-                                ui.add(
-                                    egui::Label::new(egui::RichText::new(&title)).truncate(),
-                                );
-                                if !subtitle.is_empty() {
-                                    ui.label(egui::RichText::new(subtitle).small().weak());
-                                }
-                            },
-                        );
-
-                        ui.with_layout(
-                            egui::Layout::right_to_left(egui::Align::Center),
-                            |ui| {
-                                if ui.small_button("预览").clicked() {
-                                    crate::views::preview::open(
-                                        app,
-                                        &episode.guid,
-                                        &episode.title,
-                                        &episode.url,
-                                    );
-                                }
-                            },
-                        );
-                    })
-                    .inner
-                });
-                let response = inner.response;
-                if response.hovered() && !checked {
-                    ui.painter().rect_stroke(
-                        response.rect,
-                        2.0,
-                        egui::Stroke::new(1.0, ui.visuals().selection.stroke.color),
-                        egui::StrokeKind::Inside,
+            row.col(|ui| {
+                if ui.small_button("预览").clicked() {
+                    crate::views::preview::open(
+                        app,
+                        &episode.guid,
+                        &episode.title,
+                        &episode.url,
                     );
                 }
-                if response.clicked() {
-                    app.source.toggle_selected(index);
-                }
+            });
+
+            if row.response().clicked() {
+                app.source.toggle_selected(index);
             }
         });
+    });
 }
 
 /// 下载条：通道 / 并发 / 输出目录 / 开始 / 取消 / 进度 / 日志。

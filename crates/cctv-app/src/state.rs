@@ -45,7 +45,12 @@ impl Channel {
 pub struct ResourceRow {
     pub key: String,
     pub title: String,
+    /// 全部次要信息拼成的一行（悬停卡片用）
     pub subtitle: String,
+    /// 表格第二列
+    pub col_a: String,
+    /// 表格第三列
+    pub col_b: String,
     /// 徽标，如「4K」「无往期接口」
     pub badge: Option<String>,
     /// 该行是否不可用（如栏目没有往期接口）

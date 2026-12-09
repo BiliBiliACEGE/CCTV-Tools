@@ -21,7 +21,9 @@ pub fn search_row(item: &SearchItem, index: usize) -> ResourceRow {
     ResourceRow {
         key,
         title: item.title.clone(),
-        subtitle,
+        subtitle: subtitle.clone(),
+        col_a: item.channel.clone(),
+        col_b: join_non_empty(&[item.upload_time.clone(), item.duration.clone()]),
         badge: None,
         disabled: false,
         payload: RowPayload::Search(item.clone()),
@@ -47,6 +49,14 @@ pub fn album_row(album: &Album, index: usize) -> ResourceRow {
         key,
         title: album.title.clone(),
         subtitle: join_non_empty(&parts),
+        col_a: join_non_empty(&[album.year.clone(), album.area.clone()]),
+        col_b: {
+            let mut b = vec![album.sc.clone()];
+            if album.count > 0 {
+                b.push(format!("{} 集", album.count));
+            }
+            join_non_empty(&b)
+        },
         badge: if album.fc == "4K专区" {
             Some("4K".to_string())
         } else {
@@ -74,6 +84,8 @@ pub fn column_row(column: &Column, index: usize) -> ResourceRow {
             column.fc.clone(),
             column.sc.clone(),
         ]),
+        col_a: column.channel.clone(),
+        col_b: join_non_empty(&[column.fc.clone(), column.sc.clone()]),
         badge: if column.topic_id.is_empty() {
             Some("无往期接口".to_string())
         } else {
@@ -101,6 +113,8 @@ pub fn video_row(episode: &Episode, index: usize) -> ResourceRow {
             episode.length.clone(),
             episode.date.clone(),
         ]),
+        col_a: episode.sc.clone(),
+        col_b: join_non_empty(&[episode.length.clone(), episode.date.clone()]),
         badge: None,
         disabled: false,
         payload: RowPayload::Search(SearchItem {
