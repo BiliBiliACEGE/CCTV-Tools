@@ -1,6 +1,7 @@
 //! 央视工具箱 —— egui 桌面应用入口。
 
 mod app;
+mod demo;
 mod requests;
 mod rows;
 mod service;

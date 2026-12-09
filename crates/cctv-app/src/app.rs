@@ -58,6 +58,8 @@ impl View {
 
 pub struct App {
     pub view: View,
+    /// 演示数据是否已注入（避免每帧重复注入）
+    pub demo_injected: bool,
     pub theme: ThemeMode,
     pub source: SourceState,
     pub download: DownloadState,
@@ -120,6 +122,7 @@ impl App {
             needs_repaint: false,
             latest_req: 0,
             toast: None,
+            demo_injected: false,
         };
         app.init_filters();
         app
@@ -543,6 +546,12 @@ impl eframe::App for App {
         if self.needs_repaint {
             self.needs_repaint = false;
             ui.ctx().request_repaint();
+        }
+
+        // 演示数据：只注入一次（feature demo-data 编译时启用）
+        if !self.demo_injected {
+            crate::demo::inject(self);
+            self.demo_injected = true;
         }
 
         self.title_bar(ui);
