@@ -501,6 +501,10 @@ pub fn open_url(url: &str) -> Result<()> {
 // --------------------------------------------------------------------------- //
 
 /// 开始批量下载。立即返回，进度通过 `AppEvent` 推送。
+/// 启动一次下载任务。
+///
+/// 注意：内部用 `tokio::spawn` 起后台任务，**调用方必须已经处于 tokio 运行时中**
+/// （GUI 里由常驻 runtime 保证；集成测试需先 `Runtime::enter`）。
 pub fn start_download(
     state: Arc<AppState>,
     tx: Sender<AppEvent>,

@@ -4,11 +4,12 @@ mod app;
 mod demo;
 mod requests;
 mod rows;
-mod service;
-mod state;
 mod theme;
 mod views;
 mod widgets;
+
+// service / state 由 lib.rs 提供，bin 与集成测试共用同一份实现
+pub use cctv_app::{service, state};
 
 use std::sync::Arc;
 

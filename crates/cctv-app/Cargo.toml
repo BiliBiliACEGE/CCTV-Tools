@@ -11,6 +11,10 @@ license.workspace = true
 name = "cctv-toolbox"
 path = "src/main.rs"
 
+[lib]
+name = "cctv_app"
+path = "src/lib.rs"
+
 [dependencies]
 cctv-core = { path = "../cctv-core" }
 
