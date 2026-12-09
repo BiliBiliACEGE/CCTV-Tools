@@ -1,0 +1,24 @@
+feat!: 4.0.0 用 Rust + egui 重写，移除 Tauri/WebView/Node 构建链
+
+破坏性变更：产物中不再有 WebView2、HTML/CSS/JS 与 Node 构建链，
+改为单个原生 exe（Rust + egui/eframe 0.38）。
+
+删除
+- src/（Vue 3 前端，31 个文件）、src-tauri/（Tauri 后端壳）
+- index.html、package.json、package-lock.json、tsconfig*.json、vite.config.ts
+- node_modules、dist
+
+版本与文档
+- 版本统一为 4.0.0
+- README 重写：技术栈改为 Rust + egui，结构与用法按六页界面重述，
+  新增线程模型、与 3.x 的关系、测试与安全说明
+
+清理
+- error.rs 里「作为 tauri 命令错误返回」的过时注释改写
+
+验证
+- 旧后端 9 个核心模块与新 cctv-core 逐对比较差异 0 行（接口解析/下载/解密未改动）
+- cargo check 双 crate 零错误零警告
+- 联网端到端测试 2 项通过（cargo test -p cctv-core -- --ignored）
+- release exe 15.4 MB，可独立运行，二进制内不含 WebView2 / Tauri 字样
+- 截图 docs/port/shot-release.png

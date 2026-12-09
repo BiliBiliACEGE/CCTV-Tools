@@ -23,7 +23,11 @@ dist-ssr
 *.sln
 *.sw?
 
-# Rust / Tauri
+# Rust 构建产物（Cargo workspace）
+/target
+**/target
+
+# 历史遗留：Tauri 版目录（切换完成后删除）
 src-tauri/target
 src-tauri/gen
 
@@ -32,3 +36,7 @@ src-tauri/gen
 
 # 下载输出
 downloads
+
+# 字体的原始全量文件：只提交子集（assets/fonts/NotoSansSC-Subset.ttf）
+assets/fonts/NotoSansSC-Regular.ttf
+assets/fonts/NotoSansSC-1.ttf

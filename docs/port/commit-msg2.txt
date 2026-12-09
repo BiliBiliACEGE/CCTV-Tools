@@ -1,0 +1,30 @@
+feat(egui): 服务层与六个视图，应用可跑通真实接口
+
+服务层（cctv-app/service.rs）
+- 把旧版 commands.rs 的 26 个 Tauri 命令改写为普通异步函数，去掉 State/AppHandle，
+  进度与日志改走 AppEvent 通道（ADR-009）；AppState 只保留取消开关与默认输出目录
+
+请求调度（requests.rs）
+- 所有网络调用跑在后台线程的 tokio 运行时里，结果经 mpsc 回到 UI 线程
+- 每个请求带 UI 分配的自增 req 号，过期响应直接丢弃，避免旧结果覆盖新结果
+- 覆盖搜索 / 片库 / 4K / 专辑剧集 / 栏目解析与大全 / 听音（含 guid 补齐）/
+  清晰度 / 预览解析 / 取帧 / 存帧 / 直接链接
+
+状态与视图
+- state.rs：SourceState / DownloadState / Config，设置持久化到
+  %APPDATA%\CCTVToolbox\config.json（ADR-010）
+- rows.rs：搬运 src/lib/rows.ts 的行构造与期数展示
+- widgets.rs：双列表工作区、悬停详情、清晰度选择、直接链接、下载条与日志
+- views/：搜索、片库、栏目、听音、4K、设置六个视图 + 预览弹窗
+- 预览按 ADR-004 实现：ffmpeg 取帧显示画面（可拖时间点重取、可另存）
+  + 一键拉起外部播放器，不做窗口内实时播放
+
+主题
+- 修掉 egui 0.38 下只改当前主题导致深色被系统浅色覆盖的问题：
+  两套 Visuals 都写，再 set_theme 钉死（System 模式交给 egui）
+
+验证
+- cargo check -p cctv-app 零错误零警告
+- 真实网络端到端测试 2 项通过（cargo test -- --ignored）：
+  搜索「新闻联播」返回 141525 条；清晰度解析出 850/450 明文、1200/2000 加密档
+- 截图 docs/port/shot-06.png
