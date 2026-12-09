@@ -1,0 +1,39 @@
+fix(ui): 最大化后下载条消失、表格不铺满、设置页半屏空白
+
+三个问题都是布局层面的，逐个说明根因。
+
+1. 最大化后下载功能「不见了」
+   下载条原本跟在 workspace 后面，而 workspace 用
+   `content_rect().height()`（整个窗口高）算面板高度，
+   窗口一最大化就把下载条顶到可视区之外。
+   下载条改由 app 层的 `Panel::bottom("download-dock")` 固定在底部，
+   五个视图里重复的 download_bar 调用一并删掉；
+   workspace 改用 `ui.available_height()`，只吃 CentralPanel 剩下的空间。
+
+2. 表格只占半屏，右侧大片空白
+   看起来像宽度算错，实测 avail_w=1434 / 两栏 695 都是对的。
+   真凶是列宽持久化：`TableBuilder::resizable(true)` 会让
+   **所有**列都走 `Size::exact(prev_width)`，包括 remainder 列。
+   于是标题列被钉成上次存下的 244，面板变宽后表格不跟着拉伸。
+   改为给标题列单独 `.resizable(false)`，让它继续用 `Size::remainder()`；
+   其余列仍可拖动。左右两表都改。
+   （副作用：标题列不再能拖，这是拿「跟随窗口」换来的，值得。）
+
+3. 设置页最大化后只有左边一条
+   原先固定 `set_width(560.0)`。改为按可用宽度分两栏：
+   左栏外观/下载/高清通道，右栏环境自检/关于；
+   窗口窄于 860 时自动退化成单栏。
+   环境自检改用 Grid 两列对齐，长路径不再挤在一起。
+   每个分组抽成 section() 统一边框与标题间距。
+
+顺带加的
+- 启动参数 `--view=settings|library|column|ting|4k|search` 与 `--maximized`，
+  快捷方式可直达某个页面，也让无交互截图验证成为可能
+- download_bar 顶部改 horizontal_wrapped，窗口很窄时按钮换行而不是溢出
+- 日志区给 min_scrolled_height(60)，避免最大化时被压成一条线
+
+验证
+- cargo check --workspace 与 --features demo-data 均零错误零警告
+- 23 项测试通过
+- 最大化 3226x1962 实测：下载条固定在底部、表格铺满面板、
+  设置页两栏且有内容

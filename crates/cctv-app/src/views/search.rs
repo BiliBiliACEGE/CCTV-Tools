@@ -35,6 +35,4 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
     ui.add_space(6.0);
 
     crate::widgets::workspace(app, ui, "搜索结果", "视频");
-    ui.add_space(6.0);
-    crate::widgets::download_bar(app, ui);
 }

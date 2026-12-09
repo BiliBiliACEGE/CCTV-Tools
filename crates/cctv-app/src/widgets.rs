@@ -24,6 +24,8 @@ pub fn toolbar(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
         .inner_margin(egui::Margin::symmetric(10, 7))
         .corner_radius(6)
         .show(ui, |ui| {
+            // 撑满可用宽度，否则最大化后工具条只占左半边
+            ui.set_width(ui.available_width());
             ui.horizontal(|ui| {
                 ui.spacing_mut().item_spacing.x = 8.0;
                 add(ui);
@@ -37,11 +39,11 @@ pub fn workspace(app: &mut App, ui: &mut egui::Ui, left_title: &str, right_title
         // 两个 Frame 各有 8px 内边距（左右共 32px），中间还有 8px 间距，必须让出来
         let spacing = ui.spacing().item_spacing.x;
         let width = ((ui.available_width() - 32.0 - spacing - 4.0) / 2.0).max(200.0);
-        // 面板高度封顶，否则 TableBuilder 会顶着窗口底部画到边框外面。
-        // ui.available_height() 在这个上下文里不可靠，用屏幕高度减当前光标位置算。
-        let screen_h = ui.ctx().content_rect().height();
-        let top = ui.cursor().min.y;
-        let height = (screen_h - top - 16.0).max(240.0);
+        // 高度必须站在「CentralPanel 还能给我多少」上：
+        // 下载条已经由 app 层的 bottom Panel 固定住了，这里吃满剩余空间即可。
+        // 曾经用 content_rect().height()（整个窗口高）来算，窗口一最大化就把
+        // 下面的下载条顶到了可视区外。
+        let height = (ui.available_height() - 8.0).max(240.0);
 
         // 注意：Frame::group 的子 ui 会继承外层的 horizontal 布局，
         // 必须用 ui.vertical 显式切回竖排，否则行会横向排布、表格错位。
@@ -120,7 +122,15 @@ fn resource_panel(app: &mut App, ui: &mut egui::Ui, title: &str, panel_h: f32) {
         .resizable(true)
         .sense(egui::Sense::click())
         .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
-        .column(egui_extras::Column::remainder().at_least(140.0).clip(true))
+        .column(
+            // 标题列必须保持「吃掉剩余宽度」：一旦可拖动，TableBuilder 会把它
+            // 钉成上次的固定值（Size::exact），窗口变大后表格就不跟着拉伸，
+            // 右侧留出一大片空白。这里显式关掉它的拖拽。
+            egui_extras::Column::remainder()
+                .at_least(140.0)
+                .clip(true)
+                .resizable(false),
+        )
         .column(egui_extras::Column::initial(110.0).at_least(60.0).clip(true))
         .column(egui_extras::Column::initial(175.0).at_least(90.0).clip(true))
         .header(head_h, |mut header| {
@@ -319,7 +329,13 @@ fn episode_panel(app: &mut App, ui: &mut egui::Ui, title: &str, panel_h: f32) {
         .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
         .column(egui_extras::Column::exact(28.0))
         .column(egui_extras::Column::initial(52.0).at_least(40.0))
-        .column(egui_extras::Column::remainder().at_least(120.0).clip(true))
+        .column(
+            // 同左表：标题列不能被拖成固定宽度，否则窗口放大后不跟随拉伸
+            egui_extras::Column::remainder()
+                .at_least(120.0)
+                .clip(true)
+                .resizable(false),
+        )
         .column(egui_extras::Column::exact(64.0))
         .header(head_h, |mut header| {
             header.col(|_ui| {});
@@ -397,11 +413,16 @@ fn episode_panel(app: &mut App, ui: &mut egui::Ui, title: &str, panel_h: f32) {
 }
 
 /// 下载条：通道 / 并发 / 输出目录 / 开始 / 取消 / 进度 / 日志。
+///
+/// 作为底部 Panel 的内容，高度应当是稳定的：日志区给固定上限，
+/// 否则窗口一拉大，CentralPanel 之外的这块会被压得只剩一行。
 pub fn download_bar(app: &mut App, ui: &mut egui::Ui) {
+    ui.set_width(ui.available_width());
     egui::Frame::group(ui.style())
         .inner_margin(8.0)
         .show(ui, |ui| {
-            ui.horizontal(|ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal_wrapped(|ui| {
                 ui.label("通道");
                 for channel in Channel::ALL {
                     ui.selectable_value(&mut app.download.channel, channel, channel.label());
@@ -472,7 +493,9 @@ pub fn download_bar(app: &mut App, ui: &mut egui::Ui) {
 
             egui::ScrollArea::vertical()
                 .id_salt("log")
+                .min_scrolled_height(60.0)
                 .max_height(110.0)
+                .auto_shrink([false, true])
                 .stick_to_bottom(true)
                 .show(ui, |ui| {
                     for entry in &app.download.logs {

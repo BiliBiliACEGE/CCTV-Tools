@@ -56,6 +56,4 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
 
     ui.add_space(6.0);
     widgets::workspace(app, ui, "片库专辑", "剧集");
-    ui.add_space(6.0);
-    widgets::download_bar(app, ui);
 }

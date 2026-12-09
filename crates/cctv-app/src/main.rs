@@ -45,22 +45,44 @@ fn disable_power_throttling() {
 fn main() -> eframe::Result<()> {
     disable_power_throttling();
 
+    // 轻量的启动参数：方便用快捷方式直达某个页面，也便于做无交互的截图验证。
+    //   --view=settings|library|column|ting|4k|search
+    //   --maximized
+    let mut start_view = String::new();
+    let mut maximized = false;
+    for arg in std::env::args().skip(1) {
+        if let Some(v) = arg.strip_prefix("--view=") {
+            start_view = v.to_string();
+        } else if arg == "--maximized" {
+            maximized = true;
+        }
+    }
+
+    let mut viewport = egui::ViewportBuilder::default()
+        .with_title("央视工具箱")
+        .with_inner_size([1320.0, 880.0])
+        .with_min_inner_size([1040.0, 660.0])
+        .with_decorations(false);
+    if maximized {
+        viewport = viewport.with_maximized(true);
+    }
+
     let options = eframe::NativeOptions {
-        viewport: egui::ViewportBuilder::default()
-            .with_title("央视工具箱")
-            .with_inner_size([1320.0, 880.0])
-            .with_min_inner_size([1040.0, 660.0])
-            .with_decorations(false),
-        centered: true,
+        viewport,
+        centered: !maximized,
         ..Default::default()
     };
 
     eframe::run_native(
         "央视工具箱",
         options,
-        Box::new(|cc| {
+        Box::new(move |cc| {
             install_fonts(&cc.egui_ctx);
-            Ok(Box::new(app::App::new(cc)))
+            let mut app = app::App::new(cc);
+            if !start_view.is_empty() {
+                app.set_view_by_name(&start_view);
+            }
+            Ok(Box::new(app))
         }),
     )
 }

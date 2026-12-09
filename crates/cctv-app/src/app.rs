@@ -44,6 +44,19 @@ impl View {
         }
     }
 
+    /// 启动参数 `--view=` 用的名字。
+    pub fn from_name(name: &str) -> Option<View> {
+        match name.trim().to_ascii_lowercase().as_str() {
+            "search" | "keywords" => Some(View::Search),
+            "library" | "lib" => Some(View::Library),
+            "column" | "columns" => Some(View::Column),
+            "ting" | "audio" => Some(View::Ting),
+            "4k" | "fourk" => Some(View::Fourk),
+            "settings" | "prefs" => Some(View::Settings),
+            _ => None,
+        }
+    }
+
     pub fn icon(self) -> &'static str {
         match self {
             View::Search => "◎",
@@ -127,6 +140,22 @@ impl App {
         };
         app.init_filters();
         app
+    }
+
+    /// 切到指定视图（会清空上一个视图已加载的内容，与点击侧栏一致）。
+    pub fn switch_to(&mut self, view: View) {
+        if self.view == view {
+            return;
+        }
+        self.view = view;
+        self.source.clear_content();
+    }
+
+    /// 按名字切换视图（启动参数用）；名字不认识就留在默认视图。
+    pub fn set_view_by_name(&mut self, name: &str) {
+        if let Some(view) = View::from_name(name) {
+            self.switch_to(view);
+        }
     }
 
     /// 初始化可选筛选项（片库分类 / 听音分区 / 栏目大全）。
@@ -557,6 +586,21 @@ impl eframe::App for App {
 
         self.title_bar(ui);
         self.sidebar(ui);
+
+        // 下载条固定在底部：它原先跟在 workspace 后面，
+        // 而 workspace 用 available_height 占满剩余高度，
+        // 窗口最大化后下载条就被挤到可视区之外，用户找不到「开始下载」。
+        if self.view != View::Settings {
+            egui::Panel::bottom("download-dock")
+                .frame(
+                    egui::Frame::default()
+                        .fill(ui.visuals().panel_fill)
+                        .inner_margin(egui::Margin::symmetric(10, 8)),
+                )
+                .show(ui, |ui| {
+                    crate::widgets::download_bar(self, ui);
+                });
+        }
 
         egui::CentralPanel::default().show(ui, |ui| {
             ui.add_space(6.0);
