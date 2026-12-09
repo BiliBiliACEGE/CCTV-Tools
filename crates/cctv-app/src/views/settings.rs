@@ -17,24 +17,14 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
             ui.separator();
             ui.horizontal(|ui| {
                 ui.label("主题");
-                for mode in [ThemeMode::Dark, ThemeMode::Light, ThemeMode::System] {
-                    let mut selected = app.theme == mode;
-                    if ui
-                        .selectable_label(selected, mode.label())
-                        .clicked()
-                        && !selected
+                // 主题状态只存在于 egui；这里读它、写它，不再同步 Config
+                let current = crate::theme::current_mode(ui.ctx());
+                for mode in ThemeMode::ALL {
+                    if ui.selectable_label(current == mode, mode.label()).clicked()
+                        && current != mode
                     {
-                        app.theme = mode;
-                        app.config.theme = match mode {
-                            ThemeMode::Dark => "dark".to_string(),
-                            ThemeMode::Light => "light".to_string(),
-                            ThemeMode::System => "system".to_string(),
-                        };
-                        crate::theme::apply(ui.ctx(), mode);
-                        state::save_config(&app.config);
+                        crate::theme::set_mode(ui.ctx(), mode);
                     }
-                    selected = app.theme == mode;
-                    let _ = selected;
                 }
             });
 

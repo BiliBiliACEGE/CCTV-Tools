@@ -9,7 +9,7 @@ use crate::requests;
 use crate::rows;
 use crate::service::{self, AppEvent, AppState};
 use crate::state::{self, Config, DownloadState, SourceState};
-use crate::theme::{self, ThemeMode};
+use crate::theme;
 use crate::views;
 
 /// 六个主要视图，对应原 Vue 版的 6 个路由。
@@ -62,7 +62,6 @@ pub struct App {
     pub demo_injected: bool,
     /// 字号缩放系数（与 Config 同步）
     pub font_scale: f32,
-    pub theme: ThemeMode,
     pub source: SourceState,
     pub download: DownloadState,
     pub config: Config,
@@ -81,12 +80,10 @@ pub struct App {
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>) -> Self {
         let config = state::load_config();
-        let theme = match config.theme.as_str() {
-            "light" => ThemeMode::Light,
-            "system" => ThemeMode::System,
-            _ => ThemeMode::Dark,
-        };
-        theme::apply(&cc.egui_ctx, theme);
+        // 主题的唯一来源是 egui 的 theme_preference（eframe 已从 app.ron 恢复）。
+        // 只有首次运行（没有 app.ron）时才给一个深色默认值。
+        theme::apply(&cc.egui_ctx);
+        theme::apply_default_if_first_run(&cc.egui_ctx);
         let font_scale = config.font_scale;
         theme::apply_font_scale(&cc.egui_ctx, font_scale);
 
@@ -115,7 +112,6 @@ impl App {
 
         let mut app = App {
             view: View::Search,
-            theme,
             source,
             download,
             config,

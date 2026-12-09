@@ -1,0 +1,27 @@
+refactor(state): 主题状态合并为单一来源，去掉 Config.theme
+
+问题
+- 主题存在两处：Config.theme（写 config.json）和 egui 的
+  theme_preference（eframe 随 egui memory 写 app.ron）。
+  两者不一致时以 Config 为准（启动时覆盖），但用户点了主题后
+  真正生效的是 egui 那份，等于一份设置存了两遍、还可能互相打脸
+
+改法
+- 删掉 Config.theme 与 App.theme，主题的唯一来源是
+  egui 的 Options::theme_preference
+- theme 模块改为纯操作层：
+  current_mode / set_mode 直接读写 egui，不再持有状态
+- 设置页读 egui、写 egui，不再同步 Config，也不再 save_config
+- 首次运行（app.ron 不存在）才给深色默认值，用
+  eframe::storage_dir 判断；之后一律以用户选择为准
+
+兼容
+- 旧 config.json 里的 "theme" 字段由 serde 忽略（未知字段默认不报错），
+  用户不会因为升级而启动失败
+
+验证
+- cargo check --workspace、--features demo-data 均零错误零警告
+- 首次运行（清空 %APPDATA%）→ 深色
+- 手改 app.ron 的 theme_preference 为 Light 后重启 → 界面变浅色，
+  且 config.json 根本没有生成，证明主题不再写入 Config
+- 浅色主题下悬停卡片同样正常（样式跟随当前主题）
