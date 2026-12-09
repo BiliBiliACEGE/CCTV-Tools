@@ -224,8 +224,10 @@ pub async fn download_hls(
 
     DownloadResult {
         success: true,
+        // 注意：`merged_file` 曾经固定填 ts_path，但 keep_ts=false 时那个文件
+        // 已经被删掉了，调用方按这个字段去找文件会扑空。成品文件以 final_path 为准。
+        merged_file: final_path.clone(),
         output_path: final_path,
-        merged_file: ts_path,
         segment_count: total,
         bytes_written: bytes.load(Ordering::SeqCst),
         elapsed: started.elapsed().as_secs_f64(),
