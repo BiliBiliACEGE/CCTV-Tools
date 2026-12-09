@@ -7,7 +7,7 @@ use crate::requests;
 use crate::widgets;
 
 pub fn show(app: &mut App, ui: &mut egui::Ui) {
-    ui.horizontal(|ui| {
+    widgets::toolbar(ui, |ui| {
         ui.label("分区");
         let sections = app.source.ting_sections.clone();
         egui::ComboBox::from_id_salt("ting-section")
@@ -33,9 +33,8 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         }
     });
 
-    ui.separator();
-
+    ui.add_space(6.0);
     widgets::workspace(app, ui, "听音节目", "音频");
-    ui.separator();
+    ui.add_space(6.0);
     widgets::download_bar(app, ui);
 }

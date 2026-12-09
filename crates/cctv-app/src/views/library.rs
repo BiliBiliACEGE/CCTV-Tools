@@ -7,7 +7,7 @@ use crate::requests;
 use crate::widgets;
 
 pub fn show(app: &mut App, ui: &mut egui::Ui) {
-    ui.horizontal(|ui| {
+    widgets::toolbar(ui, |ui| {
         ui.label("分类");
         let options = app.source.lib_category_options.clone();
         egui::ComboBox::from_id_salt("lib-category")
@@ -54,9 +54,8 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         }
     });
 
-    ui.separator();
-
+    ui.add_space(6.0);
     widgets::workspace(app, ui, "片库专辑", "剧集");
-    ui.separator();
+    ui.add_space(6.0);
     widgets::download_bar(app, ui);
 }

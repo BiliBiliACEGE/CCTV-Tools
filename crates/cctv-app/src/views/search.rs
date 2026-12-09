@@ -6,7 +6,7 @@ use crate::app::App;
 use crate::requests;
 
 pub fn show(app: &mut App, ui: &mut egui::Ui) {
-    ui.horizontal(|ui| {
+    crate::widgets::toolbar(ui, |ui| {
         let keyword = &mut app.source.keyword;
         let response = ui.add(
             egui::TextEdit::singleline(keyword)
@@ -30,12 +30,11 @@ pub fn show(app: &mut App, ui: &mut egui::Ui) {
         }
     });
 
-    ui.separator();
-
+    ui.add_space(6.0);
     crate::widgets::direct_link_bar(app, ui);
-    ui.separator();
+    ui.add_space(6.0);
 
     crate::widgets::workspace(app, ui, "搜索结果", "视频");
-    ui.separator();
+    ui.add_space(6.0);
     crate::widgets::download_bar(app, ui);
 }

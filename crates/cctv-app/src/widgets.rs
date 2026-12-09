@@ -13,7 +13,25 @@ use crate::requests;
 use crate::service;
 use crate::state::{self, Channel, LogLevel, ResourceRow, RowPayload};
 
-/// 左侧资源列表 + 右侧剧集列表。
+/// 各视图顶部的筛选工具条。
+///
+/// 六个视图原来都是裸 `ui.horizontal` 直接摆控件，视觉上散在页面里，
+/// 和其他面板的边框风格也不一致。统一套一层浅底容器。
+pub fn toolbar(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui)) {
+    let fill = ui.visuals().faint_bg_color;
+    egui::Frame::default()
+        .fill(fill)
+        .inner_margin(egui::Margin::symmetric(10, 7))
+        .corner_radius(6)
+        .show(ui, |ui| {
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 8.0;
+                add(ui);
+            });
+        });
+}
+
+/// 左列表 + 右列表。
 pub fn workspace(app: &mut App, ui: &mut egui::Ui, left_title: &str, right_title: &str) {
     ui.horizontal_top(|ui| {
         // 两个 Frame 各有 8px 内边距（左右共 32px），中间还有 8px 间距，必须让出来

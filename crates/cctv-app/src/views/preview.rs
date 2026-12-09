@@ -122,7 +122,7 @@ pub fn show(app: &mut App, ctx: &egui::Context) {
                         &target.channel
                     }
                 ));
-                ui.label(egui::RichText::new(&target.summary).small().weak());
+                ui.label(egui::RichText::new(&target.summary).weak());
             }
 
             ui.separator();
