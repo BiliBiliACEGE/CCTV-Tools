@@ -11,6 +11,7 @@ mod rows;
 mod theme;
 mod views;
 mod widgets;
+mod window;
 
 // service / state 由 lib.rs 提供，bin 与集成测试共用同一份实现
 pub use cctv_app::{service, state};

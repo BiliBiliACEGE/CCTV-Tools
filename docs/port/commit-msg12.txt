@@ -1,0 +1,40 @@
+fix(ui): 深色主题下原生标题栏文字看不清 —— 用 DWM 设沉浸式深色
+
+问题
+  换成系统原生标题栏后，应用内部是深色、标题栏却仍是浅色，
+  标题文字是黑的，在深色界面里几乎看不见。
+
+根因
+  egui 的 `Options::sync_window_theme` 会发出 `ViewportCommand::SetTheme`，
+  但 eframe 0.38 的 native 后端只实现了 `ViewportCommand::CancelClose`，
+  `SetTheme` 被直接丢弃（和之前 `StartDrag` / `Maximized` 是同一个坑）。
+  所以原生标题栏一直跟着 Windows 的系统主题走，与应用主题脱钩。
+
+改法
+  新增 `window.rs`，直接调 DWM 的 `DWMWA_USE_IMMERSIVE_DARK_MODE`
+  让标题栏进入深色，标题文字随之变浅。
+  - 属性 20 用于 Win10 20H1 及以后，19 用于更早版本，两个都设一遍
+  - 窗口句柄按「本进程 + 可见 + 标题匹配」枚举顶层窗口取得，
+    不用 `FindWindowW`（同标题的其它窗口会撞车）
+  - 只在主题确实变化时调用 Win32 API，不每帧都调
+  - 第一帧窗口可能还没建好，`sync_title_bar_theme` 返回是否真的应用成功，
+    失败时不更新标记，下一帧自动重试
+
+  依赖：`windows-sys` 以 `cfg(windows)` 方式加入，不影响其它平台。
+  非 Windows 平台函数直接返回 true，不做任何事。
+
+实测
+  - 深色主题：DwmGetWindowAttribute 读属性 20 = 1，标题栏背景 0xFF1A2227（深色）
+  - 浅色主题：属性 20 = 0
+  - 运行时切换：点设置页「深色」→ 属性 20 变 1；点「浅色」→ 变 0
+    （两个方向都即时生效，不需要重启）
+
+踩坑记录
+  验证时用鼠标模拟点击一开始没命中，把问题归到了坐标换算上。
+  真正的原因是 egui 的逻辑点要用 DPI 缩放系数换算成物理像素：
+  逻辑 (205,113) 在 2 倍缩放下是物理 (410,226)。
+  直接用逻辑坐标当物理坐标点下去，落点在按钮左边 205 像素处。
+
+验证
+  - cargo check --workspace 与 --features demo-data 均零错误零警告
+  - 28 项单元测试通过

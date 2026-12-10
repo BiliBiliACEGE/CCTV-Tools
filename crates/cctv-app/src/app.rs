@@ -80,6 +80,8 @@ pub struct App {
     pub demo_injected: bool,
     /// --autodownload：等演示数据就绪后自动发起一次下载
     pub pending_autodownload: bool,
+    /// 原生标题栏当前是否已设为深色（None = 还没设过，首次进入时统一应用一次）
+    pub title_bar_dark: Option<bool>,
     /// 字号缩放系数（与 Config 同步）
     pub font_scale: f32,
     pub source: SourceState,
@@ -145,6 +147,7 @@ impl App {
             toast: None,
             demo_injected: false,
             pending_autodownload: false,
+            title_bar_dark: None,
             font_scale,
         };
         app.init_filters();
@@ -593,6 +596,18 @@ impl eframe::App for App {
         if self.pending_autodownload {
             self.pending_autodownload = false;
             crate::widgets::start_download(self);
+        }
+
+        // 原生标题栏的明暗要跟着应用主题走。
+        // egui 的 sync_window_theme 发的是 ViewportCommand::SetTheme，
+        // 而 eframe 的 native 后端不处理这个命令，所以得自己调 DWM。
+        // 只在主题确实变了时才调 Win32 API（每帧调太浪费）；
+        // 找不到窗口（第一帧窗口可能还没建好）时不更新标记，下一帧自动重试。
+        let want_dark = crate::window::desired_dark_mode(ui.ctx());
+        if self.title_bar_dark != Some(want_dark)
+            && crate::window::sync_title_bar_theme(want_dark)
+        {
+            self.title_bar_dark = Some(want_dark);
         }
 
         self.sidebar(ui);

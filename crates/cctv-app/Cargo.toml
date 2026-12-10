@@ -35,5 +35,16 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 base64 = "0.22"
 
+# 原生标题栏跟随深色主题：直接调 DWM 的 DWMWA_USE_IMMERSIVE_DARK_MODE。
+# egui 的 sync_window_theme 发的是 ViewportCommand::SetTheme，
+# 而 eframe 的 native 后端不处理它，只能自己来。
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Dwm",
+    "Win32_System_Threading",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
 [features]
 demo-data = []

@@ -48,7 +48,8 @@ fn left_column(app: &mut App, ui: &mut egui::Ui) {
             // 主题状态只存在于 egui；这里读它、写它，不再同步 Config
             let current = crate::theme::current_mode(ui.ctx());
             for mode in ThemeMode::ALL {
-                if ui.selectable_label(current == mode, mode.label()).clicked() && current != mode
+                if ui.selectable_label(current == mode, mode.label()).clicked()
+                    && current != mode
                 {
                     crate::theme::set_mode(ui.ctx(), mode);
                 }
