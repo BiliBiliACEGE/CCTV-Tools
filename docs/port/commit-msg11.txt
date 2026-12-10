@@ -1,0 +1,38 @@
+fix(ui): 标题栏拖不动、最大化后还原不了 —— 改用系统原生标题栏
+
+用户报告两个问题：拖动标题栏无法移动窗口；界面强制最大化，取消最大化不会缩小。
+
+根因
+  自绘标题栏用的是 `ViewportCommand::StartDrag` 与 `ViewportCommand::Maximized`，
+  但 eframe 0.38 的 native 后端**只实现了 `ViewportCommand::CancelClose`**，
+  其余命令全部被直接丢弃（`src/native/epi_integration.rs` 里只有 CancelClose
+  的处理分支，web 后端才有完整实现）。
+  所以这两个按钮从来就没生效过：
+  - 拖动区发 StartDrag → 无响应
+  - 最大化按钮发 Maximized → 无响应
+  而窗口之前能被最大化，是因为我用 Win32 `ShowWindow(SW_MAXIMIZE)` 强制调的，
+  不是应用自己的按钮。
+
+  更糟的是 eframe 的 persistence 会把 `maximized:true` 存进 app.ron 并在下次
+  启动时恢复，于是「最大化后还原不了」被固化成了「下次启动仍是最大化」。
+
+改法
+  去掉 `with_decorations(false)`，删掉自绘标题栏，改用系统原生标题栏。
+  拖动、双击最大化、右键菜单、边缘缩放全部由 Windows 负责，不会再坏。
+
+  顺带清掉 app.ron 里已失效的自绘标题栏 Panel 几何缓存
+  （旧记录里侧栏还带着 `y:36..` 的偏移，换成原生标题栏后不再适用）。
+
+实测
+  - 拖动：按住标题栏空白处移动鼠标，窗口位移 = 鼠标位移，精确一致
+    （拖 300,200 → 窗口移动 300,200）
+  - 最大化 → 还原：IsZoomed 在 true/false 间正确切换，尺寸随之变化
+  - 标题栏渲染正常：左侧图标+标题，右侧最小化/最大化/关闭
+  - app.ron 中 maximized 标记已重置为 false，启动不再强制最大化
+
+保留
+  `--maximized` 启动参数仍可用（用于快捷方式直达最大窗口）。
+
+验证
+  - cargo check --workspace 与 --features demo-data 均零错误零警告
+  - 28 项单元测试通过

@@ -1,4 +1,9 @@
-//! 应用外壳：侧栏导航 + 自绘标题栏 + 视图分发。
+//! 应用外壳：侧栏导航 + 视图分发。
+//!
+//! 标题栏用**系统原生**的，不要再自绘。
+//! eframe 0.38 的 native 后端只实现了 `ViewportCommand::CancelClose`，
+//! `StartDrag` 与 `Maximized` 都被直接丢弃：自绘标题栏的拖动区移不动窗口，
+//! 最大化之后也还原不回来。原生标题栏的这些交互由 Windows 自己负责。
 
 use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::Arc;
@@ -567,53 +572,6 @@ impl App {
         self.source.clear_content();
         self.download.status.clear();
     }
-
-    /// 无边框窗口的自绘标题栏：拖动区 + 最小化 / 最大化 / 关闭。
-    fn title_bar(&mut self, ui: &mut egui::Ui) {
-        egui::Panel::top("titlebar")
-            .exact_size(36.0)
-            .show(ui, |ui| {
-                ui.horizontal_centered(|ui| {
-                    ui.add_space(10.0);
-                    ui.label(egui::RichText::new("央视工具箱").strong());
-
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        ui.add_space(6.0);
-                        if ui.button("×").clicked() {
-                            ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
-                        }
-                        if ui.button("□").clicked() {
-                            let maximized =
-                                ui.ctx().input(|i| i.viewport().maximized.unwrap_or(false));
-                            ui.ctx()
-                                .send_viewport_cmd(egui::ViewportCommand::Maximized(!maximized));
-                        }
-                        if ui.button("−").clicked() {
-                            ui.ctx()
-                                .send_viewport_cmd(egui::ViewportCommand::Minimized(true));
-                        }
-                    });
-
-                    // 空白区域用作窗口拖动区
-                    let drag_rect = ui.available_rect_before_wrap();
-                    let response = ui.interact(
-                        drag_rect,
-                        ui.scope_id().with("titlebar-drag"),
-                        egui::Sense::click_and_drag(),
-                    );
-                    if response.drag_started() {
-                        ui.ctx()
-                            .send_viewport_cmd(egui::ViewportCommand::StartDrag);
-                    }
-                    if response.double_clicked() {
-                        let maximized =
-                            ui.ctx().input(|i| i.viewport().maximized.unwrap_or(false));
-                        ui.ctx()
-                            .send_viewport_cmd(egui::ViewportCommand::Maximized(!maximized));
-                    }
-                });
-            });
-    }
 }
 
 impl eframe::App for App {
@@ -637,7 +595,6 @@ impl eframe::App for App {
             crate::widgets::start_download(self);
         }
 
-        self.title_bar(ui);
         self.sidebar(ui);
 
         // 下载条固定在底部：它原先跟在 workspace 后面，
