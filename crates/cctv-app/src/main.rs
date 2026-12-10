@@ -1,5 +1,9 @@
 //! 央视工具箱 —— egui 桌面应用入口。
 
+// release 版不要附带控制台窗口：Windows 下 GUI 子系统才不弹 cmd。
+// 调试构建保留控制台，方便看 println / panic 输出。
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
 mod app;
 mod demo;
 mod requests;
@@ -48,13 +52,17 @@ fn main() -> eframe::Result<()> {
     // 轻量的启动参数：方便用快捷方式直达某个页面，也便于做无交互的截图验证。
     //   --view=settings|library|column|ting|4k|search
     //   --maximized
+    //   --autodownload   启动后立刻发起一次下载（验证进度条用）
     let mut start_view = String::new();
     let mut maximized = false;
+    let mut autodownload = false;
     for arg in std::env::args().skip(1) {
         if let Some(v) = arg.strip_prefix("--view=") {
             start_view = v.to_string();
         } else if arg == "--maximized" {
             maximized = true;
+        } else if arg == "--autodownload" {
+            autodownload = true;
         }
     }
 
@@ -81,6 +89,9 @@ fn main() -> eframe::Result<()> {
             let mut app = app::App::new(cc);
             if !start_view.is_empty() {
                 app.set_view_by_name(&start_view);
+            }
+            if autodownload {
+                app.schedule_autodownload();
             }
             Ok(Box::new(app))
         }),

@@ -486,27 +486,49 @@ pub fn download_bar(app: &mut App, ui: &mut egui::Ui) {
                 ui.label(egui::RichText::new(&app.download.status));
             }
 
-            let percent = app.download.percent;
-            if percent >= 0.0 {
-                ui.add(egui::ProgressBar::new((percent / 100.0) as f32).desired_height(14.0));
+            // 进度条只在真正下载时出现：原先判断 `percent >= 0.0`，
+            // 而 percent 的默认值就是 0.0，等于一启动就画一条 0% 的空条。
+            if app.download.busy {
+                let percent = app.download.percent.clamp(0.0, 100.0);
+                ui.add(
+                    egui::ProgressBar::new((percent / 100.0) as f32)
+                        .desired_height(14.0)
+                        .text(format!("{percent:.0}%")),
+                );
             }
 
-            egui::ScrollArea::vertical()
-                .id_salt("log")
-                .min_scrolled_height(60.0)
-                .max_height(110.0)
-                .auto_shrink([false, true])
-                .stick_to_bottom(true)
-                .show(ui, |ui| {
-                    for entry in &app.download.logs {
-                        let color = match entry.level {
-                            LogLevel::Ok => ui.visuals().hyperlink_color,
-                            LogLevel::Error => ui.visuals().error_fg_color,
-                            LogLevel::Info => ui.visuals().text_color(),
-                        };
-                        ui.label(egui::RichText::new(&entry.message).color(color));
-                    }
-                });
+            // 日志区由设置里的开关控制，默认开启。
+            // 给它一个可见的容器：只放一条 ScrollArea 时和背景同色，
+            // 最大化后几乎看不出边界。
+            if app.download.show_logs {
+                egui::Frame::default()
+                    .fill(ui.visuals().extreme_bg_color)
+                    .stroke(ui.visuals().widgets.noninteractive.bg_stroke)
+                    .corner_radius(4)
+                    .inner_margin(egui::Margin::symmetric(8, 6))
+                    .show(ui, |ui| {
+                        ui.set_width(ui.available_width());
+                        egui::ScrollArea::vertical()
+                            .id_salt("log")
+                            .min_scrolled_height(56.0)
+                            .max_height(110.0)
+                            .auto_shrink([false, true])
+                            .stick_to_bottom(true)
+                            .show(ui, |ui| {
+                                if app.download.logs.is_empty() {
+                                    ui.label(egui::RichText::new("暂无日志").weak());
+                                }
+                                for entry in &app.download.logs {
+                                    let color = match entry.level {
+                                        LogLevel::Ok => ui.visuals().hyperlink_color,
+                                        LogLevel::Error => ui.visuals().error_fg_color,
+                                        LogLevel::Info => ui.visuals().text_color(),
+                                    };
+                                    ui.label(egui::RichText::new(&entry.message).color(color));
+                                }
+                            });
+                    });
+            }
         });
 }
 

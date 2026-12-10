@@ -73,6 +73,8 @@ pub struct App {
     pub view: View,
     /// 演示数据是否已注入（避免每帧重复注入）
     pub demo_injected: bool,
+    /// --autodownload：等演示数据就绪后自动发起一次下载
+    pub pending_autodownload: bool,
     /// 字号缩放系数（与 Config 同步）
     pub font_scale: f32,
     pub source: SourceState,
@@ -114,6 +116,7 @@ impl App {
             },
             workers: config.workers.max(1),
             hd_browser: config.hd_browser.clone(),
+            show_logs: config.show_logs,
             ..Default::default()
         };
         download.channel = state::Channel::Standard;
@@ -136,10 +139,49 @@ impl App {
             latest_req: 0,
             toast: None,
             demo_injected: false,
+            pending_autodownload: false,
             font_scale,
         };
         app.init_filters();
+        app.log_startup();
         app
+    }
+
+    /// 启动时写一行环境摘要到日志区。
+    /// 日志区空着只剩「暂无日志」，看起来像坏了；给一行真实信息更能说明它在工作。
+    fn log_startup(&mut self) {
+        let info = service::env_info(&self.state);
+        let pick = |v: &str| {
+            if v.is_empty() {
+                "未找到".to_string()
+            } else {
+                v.to_string()
+            }
+        };
+        self.push_log(
+            state::LogLevel::Info,
+            format!(
+                "央视工具箱 {} 已就绪",
+                if info.version.is_empty() {
+                    env!("CARGO_PKG_VERSION")
+                } else {
+                    &info.version
+                }
+            ),
+        );
+        self.push_log(
+            state::LogLevel::Info,
+            format!(
+                "ffmpeg: {}　ffplay: {}　浏览器: {}",
+                pick(&info.ffmpeg),
+                pick(&info.ffplay),
+                pick(&info.browser)
+            ),
+        );
+        self.push_log(
+            state::LogLevel::Info,
+            format!("输出目录: {}", self.download.output_dir),
+        );
     }
 
     /// 切到指定视图（会清空上一个视图已加载的内容，与点击侧栏一致）。
@@ -149,6 +191,11 @@ impl App {
         }
         self.view = view;
         self.source.clear_content();
+    }
+
+    /// 安排一次自动下载（`--autodownload`），在演示数据注入后触发。
+    pub fn schedule_autodownload(&mut self) {
+        self.pending_autodownload = true;
     }
 
     /// 按名字切换视图（启动参数用）；名字不认识就留在默认视图。
@@ -584,6 +631,12 @@ impl eframe::App for App {
             self.demo_injected = true;
         }
 
+        // --autodownload：等演示数据注入后再发起下载
+        if self.pending_autodownload {
+            self.pending_autodownload = false;
+            crate::widgets::start_download(self);
+        }
+
         self.title_bar(ui);
         self.sidebar(ui);
 
@@ -591,15 +644,19 @@ impl eframe::App for App {
         // 而 workspace 用 available_height 占满剩余高度，
         // 窗口最大化后下载条就被挤到可视区之外，用户找不到「开始下载」。
         if self.view != View::Settings {
-            egui::Panel::bottom("download-dock")
-                .frame(
-                    egui::Frame::default()
-                        .fill(ui.visuals().panel_fill)
-                        .inner_margin(egui::Margin::symmetric(10, 8)),
-                )
-                .show(ui, |ui| {
-                    crate::widgets::download_bar(self, ui);
-                });
+            // 底部 Panel 默认按内容自适应；日志区的 ScrollArea 在这种约束下
+            // 会被压到只剩十几像素（实测 avail_h=19）。显式给一个下限。
+            let mut dock = egui::Panel::bottom("download-dock").frame(
+                egui::Frame::default()
+                    .fill(ui.visuals().panel_fill)
+                    .inner_margin(egui::Margin::symmetric(10, 8)),
+            );
+            if self.download.show_logs {
+                dock = dock.min_size(150.0);
+            }
+            dock.show(ui, |ui| {
+                crate::widgets::download_bar(self, ui);
+            });
         }
 
         egui::CentralPanel::default().show(ui, |ui| {

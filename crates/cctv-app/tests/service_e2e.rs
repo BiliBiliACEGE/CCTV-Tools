@@ -72,14 +72,8 @@ fn service_download_writes_output_file() {
         hd_seconds: Some(0.0),
     };
 
-    // start_download 内部要 tokio::spawn，必须先进入运行时
-    let rt = tokio::runtime::Runtime::new().expect("运行时");
-    let _guard = rt.enter();
+    // start_download 内部自建 runtime 并放到后台线程，调用方无需进入运行时
     service::start_download(state, tx, request).expect("下载应能启动");
-    drop(_guard);
-
-    // 事件循环期间 runtime 仍需活着，用 rt.handle() 保持它不 drop
-    let _keep_alive = &rt;
 
     // 收事件直到完成或超时
     let deadline = Instant::now() + Duration::from_secs(180);
@@ -88,6 +82,9 @@ fn service_download_writes_output_file() {
     let mut finished = false;
     let mut finished_ok = false;
     let mut last_percent = 0.0f64;
+    // 进度必须从 0 起步，并且单调不减
+    let mut first_percent: Option<f64> = None;
+    let mut percent_regressed = false;
 
     while Instant::now() < deadline {
         let Some(event) = recv_timeout(&rx, Duration::from_secs(5)) else {
@@ -96,7 +93,15 @@ fn service_download_writes_output_file() {
         match event {
             service::AppEvent::Progress(p) => {
                 saw_progress = true;
-                last_percent = p.percent;
+                if p.percent >= 0.0 {
+                    if first_percent.is_none() {
+                        first_percent = Some(p.percent);
+                    }
+                    if p.percent + 0.01 < last_percent {
+                        percent_regressed = true;
+                    }
+                    last_percent = p.percent;
+                }
             }
             service::AppEvent::Log(l) => {
                 saw_log = true;
@@ -119,6 +124,19 @@ fn service_download_writes_output_file() {
     assert!(saw_log, "应收到日志事件");
     assert!(finished, "应在超时前收到完成事件（最后进度 {last_percent:.0}%）");
     assert!(finished_ok, "下载应成功");
+    assert_eq!(
+        first_percent,
+        Some(0.0),
+        "第一个有效进度应从 0% 起步，实际 {first_percent:?}"
+    );
+    assert!(
+        !percent_regressed,
+        "进度不应回退（最后 {last_percent:.0}%）"
+    );
+    assert!(
+        last_percent >= 99.0,
+        "完成时进度应接近 100%，实际 {last_percent:.0}%"
+    );
 
     // 产物应落在输出目录里
     let files: Vec<_> = std::fs::read_dir(&out_dir)

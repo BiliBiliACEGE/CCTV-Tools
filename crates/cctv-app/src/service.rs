@@ -500,11 +500,13 @@ pub fn open_url(url: &str) -> Result<()> {
 // 下载
 // --------------------------------------------------------------------------- //
 
-/// 开始批量下载。立即返回，进度通过 `AppEvent` 推送。
 /// 启动一次下载任务。
 ///
-/// 注意：内部用 `tokio::spawn` 起后台任务，**调用方必须已经处于 tokio 运行时中**
-/// （GUI 里由常驻 runtime 保证；集成测试需先 `Runtime::enter`）。
+/// 立即返回，进度通过 `AppEvent` 推送。
+///
+/// 内部自建 tokio runtime 并放到后台线程执行：调用方**不需要**身处 runtime 中。
+/// （早先这里用的是裸 `tokio::spawn`，从 UI 线程直接调用会 panic：
+/// "there is no reactor running"。现在与 `requests.rs` 的后台任务保持一致。）
 pub fn start_download(
     state: Arc<AppState>,
     tx: Sender<AppEvent>,
@@ -522,8 +524,33 @@ pub fn start_download(
     let make_mp4 = request.make_mp4.unwrap_or(true);
     let keep_ts = request.keep_ts.unwrap_or(false);
 
-    tokio::spawn(async move {
-        let total = request.items.len();
+    std::thread::spawn(move || {
+        let runtime = match tokio::runtime::Builder::new_multi_thread().enable_all().build() {
+            Ok(runtime) => runtime,
+            Err(exc) => {
+                let _ = tx.send(AppEvent::Log(TaskLog {
+                    level: "error".to_string(),
+                    message: format!("下载线程启动失败：{exc}"),
+                }));
+                return;
+            }
+        };
+        runtime.block_on(run_download_task(request, tx, cancel, workers, make_mp4, keep_ts));
+    });
+
+    Ok(())
+}
+
+/// 下载任务主体（在被 runtime 阻塞执行）。
+async fn run_download_task(
+    request: DownloadRequest,
+    tx: Sender<AppEvent>,
+    cancel: Arc<AtomicBool>,
+    workers: usize,
+    make_mp4: bool,
+    keep_ts: bool,
+) {
+    let total = request.items.len();
         let mut success = 0usize;
         let mut failed = 0usize;
         let mut outputs: Vec<String> = Vec::new();
@@ -676,9 +703,6 @@ pub fn start_download(
             cancelled,
             outputs,
         }));
-    });
-
-    Ok(())
 }
 
 async fn run_hd_task(

@@ -124,6 +124,16 @@ fn left_column(app: &mut App, ui: &mut egui::Ui) {
                     .suffix(" 秒"),
             );
         });
+
+        ui.horizontal(|ui| {
+            let mut show = app.download.show_logs;
+            if ui.checkbox(&mut show, "显示下载日志").changed() {
+                app.download.show_logs = show;
+                app.config.show_logs = show;
+                state::save_config(&app.config);
+            }
+            ui.label(egui::RichText::new("关闭后下载条只保留进度与状态").weak());
+        });
     });
 
     section(ui, "高清通道", |ui| {

@@ -93,7 +93,7 @@ pub struct LogEntry {
 }
 
 /// 下载任务状态。
-#[derive(Debug, Default)]
+#[derive(Debug)]
 pub struct DownloadState {
     pub channel: Channel,
     pub output_dir: String,
@@ -103,8 +103,27 @@ pub struct DownloadState {
     pub status: String,
     pub percent: f64,
     pub logs: Vec<LogEntry>,
+    /// 是否显示下载条里的日志区（设置项，默认开）
+    pub show_logs: bool,
     /// 用户自定义高清浏览器路径（空 = 自动探测）
     pub hd_browser: String,
+}
+
+impl Default for DownloadState {
+    fn default() -> Self {
+        DownloadState {
+            channel: Channel::default(),
+            output_dir: String::new(),
+            workers: 8,
+            hd_seconds: 0.0,
+            busy: false,
+            status: String::new(),
+            percent: 0.0,
+            logs: Vec::new(),
+            show_logs: true,
+            hd_browser: String::new(),
+        }
+    }
 }
 
 impl Default for Channel {
@@ -297,10 +316,17 @@ pub struct Config {
     /// 字号缩放系数（1.0 = 默认）。旧配置没有这个字段时用默认值。
     #[serde(default = "default_font_scale")]
     pub font_scale: f32,
+    /// 是否显示下载日志区。旧配置缺这个字段时默认开启。
+    #[serde(default = "default_true")]
+    pub show_logs: bool,
 }
 
 fn default_font_scale() -> f32 {
     1.0
+}
+
+fn default_true() -> bool {
+    true
 }
 
 impl Default for Config {
@@ -310,6 +336,7 @@ impl Default for Config {
             workers: 8,
             hd_browser: String::new(),
             font_scale: default_font_scale(),
+            show_logs: true,
         }
     }
 }
@@ -371,5 +398,56 @@ pub fn to_download_items(source: &SourceState, album_title: &str) -> Vec<crate::
             page_url: episode.url.clone(),
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// 日志区默认要开着：用户报告过「日志区看不见」。
+    #[test]
+    fn show_logs_defaults_to_true() {
+        assert!(Config::default().show_logs);
+        assert!(DownloadState::default().show_logs);
+    }
+
+    /// 旧配置文件里没有 show_logs 字段时，不能因此把日志关掉。
+    #[test]
+    fn missing_show_logs_field_falls_back_to_true() {
+        let old = r#"{"output_dir":"D:/x","workers":8,"hd_browser":"","font_scale":1.0}"#;
+        let cfg: Config = serde_json::from_str(old).expect("旧配置应能解析");
+        assert!(cfg.show_logs, "缺字段时应默认开启日志");
+        assert_eq!(cfg.workers, 8);
+    }
+
+    /// show_logs=false 要能解析出来（用户手动关掉后重启应保持）。
+    #[test]
+    fn explicit_show_logs_false_is_kept() {
+        let json = r#"{"output_dir":"","workers":8,"hd_browser":"","font_scale":1.0,"show_logs":false}"#;
+        let cfg: Config = serde_json::from_str(json).expect("配置应能解析");
+        assert!(!cfg.show_logs);
+    }
+
+    /// 配置往返：写进去再读出来，show_logs 不应丢失。
+    #[test]
+    fn show_logs_survives_roundtrip() {
+        let mut cfg = Config::default();
+        cfg.show_logs = false;
+        let text = serde_json::to_string(&cfg).expect("应能序列化");
+        let back: Config = serde_json::from_str(&text).expect("应能反序列化");
+        assert!(!back.show_logs);
+    }
+
+    /// 配置里的 show_logs 要能落到运行时的下载状态上。
+    #[test]
+    fn config_show_logs_drives_download_state() {
+        let mut cfg = Config::default();
+        cfg.show_logs = false;
+        let download = DownloadState {
+            show_logs: cfg.show_logs,
+            ..Default::default()
+        };
+        assert!(!download.show_logs);
+    }
 }
 

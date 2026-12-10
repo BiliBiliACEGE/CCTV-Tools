@@ -1,0 +1,51 @@
+fix(ui): 进度条默认隐藏、release 去 cmd 窗口、日志区加开关
+
+用户报告的四个问题，逐个处理。
+
+1. 进度条默认不该出现，且起点不是 0
+   旧代码判断 `percent >= 0.0` 才画进度条，而 `percent` 的默认值
+   就是 0.0 —— 条件恒为真，一启动就画一条 0% 的空条，
+   看起来像「进度条卡在 0」。
+   改为判断 `app.download.busy`：只有真正在下载时才画，
+   且第一帧就是 0%（percent 在开始下载时显式置 0.0）。
+   进度条上补了百分比文字。
+
+2. release 版不应带 cmd 窗口
+   main.rs 顶部加 `#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]`。
+   实测 PE Subsystem：release = 2（Windows GUI），debug = 3（Console，留给调试）。
+   枚举该进程的顶层窗口：ConsoleWindowClass 数量 = 0。
+
+3. 日志区看不见
+   根因是 Panel 的高度约束：底部 Panel 按内容自适应高度，
+   日志区的 ScrollArea 在这种约束下被压到只剩 19px
+   （实测 avail_h=19），看上去就是一根线。
+   改为给 dock 设 `min_size(150.0)`，日志区实测恢复到 68px。
+   另外给日志区加了凹陷背景 + 边框，否则和面板底色一样看不出边界。
+
+4. 日志区应该在设置里给开关，默认开启
+   - DownloadState / Config 增加 show_logs 字段，Config 侧用
+     `#[serde(default = "default_true")]`，旧配置文件缺字段时默认开启
+   - 设置页「下载」分组里加「显示下载日志」复选框，改动立即存盘
+   - 启动时写三行环境摘要到日志区：空着只剩「暂无日志」像是坏了
+   - 新增 5 项单元测试覆盖默认值 / 旧配置兼容 / 往返读写
+
+顺带修掉一个真 bug
+   `service::start_download` 内部用裸 `tokio::spawn`，
+   要求调用方已在 runtime 内。从 UI 线程直接调用会 panic：
+   "there is no reactor running"。
+   注释里写着「GUI 里由常驻 runtime 保证」，但代码里并没有这个常驻 runtime，
+   `requests.rs` 是每个请求自建 runtime 后台线程跑的。
+   改为与之一致：自建 runtime + 后台线程 + block_on，
+   抽出 `run_download_task` 异步函数，调用方不再需要进入运行时。
+   service_e2e.rs 里过时的 `rt.enter()` 也一并去掉。
+
+验证
+- cargo check --workspace 与 --features demo-data 均零错误零警告
+- 28 项单元测试通过（新增 5 项）
+- 联网 e2e：真实下载产出 102 MB mp4，且新增断言
+  「首个进度 = 0%」「进度不回退」「结束 = 100%」全部成立
+- release 版枚举窗口确认无 ConsoleWindowClass
+
+新增启动参数
+- --autodownload：启动后自动发起一次下载（GUI 的点击路径在无头环境里
+  驱动不稳定，这个参数让下载流程可以被可靠验证）
